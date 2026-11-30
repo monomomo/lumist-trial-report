@@ -1036,7 +1036,6 @@ function renderReportContent(data) {
   const snapshot = data.generationInput || {};
   const recentExam = schoolExamsFromNotes(snapshot.teacherNotes).find(exam => exam.name);
   const profileDetails = [
-    ['#info-teacher-credentials', activeTeacher?.title],
     ['#info-progress', snapshot.schoolProgress || snapshot.teacherNotes?.match(/(?:^|\n)(?:校内进度|学校进度)[：:]\s*([^\n]+)/)?.[1]],
     ['#info-task', recentExam ? [recentExam.name, recentExam.date].filter(Boolean).join(' · ') : ''],
     ['#info-exam-date', snapshot.examDate],
