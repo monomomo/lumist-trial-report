@@ -204,7 +204,10 @@ test('total hours and lesson count are entered independently', async () => {
   const source = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /function suggestLessonCount/);
   assert.doesNotMatch(source, /\$\('#lesson-count'\)\.value = String\(range\.minimum\)/);
-  assert.match(source, /\$\('#total-hours'\)\.addEventListener\('input', clearLessonCountValidity\)/);
+  assert.match(source, /element\.dataset\.workflowFocus = message\.focus \|\| ''/);
+  assert.match(source, /function clearResolvedLessonCountError\(\)[\s\S]*?notice\.dataset\.workflowFocus !== '#lesson-count'[\s\S]*?课时与课次已确认/);
+  assert.match(source, /\$\('#total-hours'\)\.addEventListener\('input', clearResolvedLessonCountError\)/);
+  assert.match(source, /\$\('#lesson-count'\)\.addEventListener\('input', clearResolvedLessonCountError\)/);
 });
 
 test('switching between SAT and AP clears every teacher-entered field', async () => {
@@ -479,7 +482,7 @@ test('switching from upload mode back to AI isolates file state and restores the
 test('unlocking generation controls preserves the real generation result notice', async () => {
   const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   assert.match(appSource, /function setPlanningSource\(value, \{ preserveNotice = false \} = \{\}\)/);
-  assert.match(appSource, /if \(!preserveNotice\) \{[\s\S]*generationNotice\.classList\.remove\('error'\)/);
+  assert.match(appSource, /if \(!preserveNotice\) \{[\s\S]*generationNotice\.classList\.remove\('error', 'workflow-error'\)/);
   assert.match(appSource, /setPlanningSource\(planningSource, \{ preserveNotice: true \}\)/);
 });
 
