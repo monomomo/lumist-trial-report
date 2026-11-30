@@ -322,7 +322,7 @@ export function mountPlanEditor({ getCoursePlan, commitCoursePlan, onApply }) {
         for (const [key, label] of [['content', '课堂内容'], ['goal', '当课目标'], ['difficulty', '重难点']]) {
           const control = input(lesson[key], `第 ${number} 课${label}`, (value) => { lesson[key] = value; }, true);
           control.placeholder = label;
-          control.maxLength = key === 'content' ? 600 : 180;
+          control.maxLength = key === 'content' ? 4000 : 180;
           const field = document.createElement('label');
           const caption = document.createElement('span');
           caption.textContent = label;

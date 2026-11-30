@@ -4,9 +4,9 @@ import { stageAssessmentSchema } from '../reports/stage-assessment.ts';
 export const uploadedLessonSchema = z.object({
   sourceNumber: z.string().trim().max(30).nullable(),
   duration: z.number().min(0.5).max(2).multipleOf(0.5).nullable(),
-  theme: z.string().trim().min(1).max(120),
-  content: z.string().trim().max(600),
-  sourceText: z.string().trim().min(1).max(1000),
+  theme: z.string().trim().min(1).max(4000),
+  content: z.string().trim().max(4000),
+  sourceText: z.string().trim().min(1).max(5000),
 }).strict();
 
 export const uploadedStageSchema = z.object({
@@ -37,10 +37,11 @@ export const lockedLessonSchema = z.object({
   id: z.uuid().optional(),
   duration: z.union([z.literal(0.5), z.literal(1), z.literal(1.5), z.literal(2)]),
   theme: z.string().trim().min(1).max(120),
-  content: z.string().trim().max(600),
+  content: z.string().trim().max(4000),
   difficulty: z.string().trim().max(180).default(''),
   goal: z.string().trim().max(180).default(''),
   unitCodes: z.array(z.string().trim().min(1).max(20)).max(10).default([]),
+  sourceText: z.string().trim().max(5000).optional(),
 }).strict();
 
 export const lockedCoursePlanSchema = z.object({
@@ -67,6 +68,47 @@ export const lockedCoursePlanSchema = z.object({
 export type UploadedPlanExtraction = z.infer<typeof uploadedPlanExtractionSchema>;
 export type LockedCoursePlan = z.infer<typeof lockedCoursePlanSchema>;
 
+function compactTheme(value: string) {
+  const normalized = value.replace(/\s+/g, ' ').trim();
+  if (normalized.length <= 80) return normalized;
+  const candidate = normalized.slice(0, 80);
+  const boundary = Math.max(candidate.lastIndexOf('。'), candidate.lastIndexOf('；'), candidate.lastIndexOf('：'), candidate.lastIndexOf('，'), candidate.lastIndexOf('、'));
+  return (boundary >= 20 ? candidate.slice(0, boundary) : candidate).replace(/[，。；、,:：\s]+$/g, '').trim();
+}
+
+function mergeContent(...values: string[]) {
+  const unique = [...new Set(values.map((value) => value.trim()).filter(Boolean))];
+  return unique.join('\n').slice(0, 4000).trim();
+}
+
+export function normalizeUploadedPlanExtraction(value: unknown) {
+  if (!value || typeof value !== 'object') return value;
+  const extraction = value as Record<string, unknown>;
+  if (!Array.isArray(extraction.stages)) return value;
+  return {
+    ...extraction,
+    stages: extraction.stages.map((stage) => {
+      if (!stage || typeof stage !== 'object') return stage;
+      const item = stage as Record<string, unknown>;
+      return {
+        ...item,
+        lessons: Array.isArray(item.lessons) ? item.lessons.map((lesson) => {
+          if (!lesson || typeof lesson !== 'object') return lesson;
+          const entry = lesson as Record<string, unknown>;
+          const rawTheme = String(entry.theme ?? '').trim();
+          const rawContent = String(entry.content ?? '').trim();
+          return {
+            ...entry,
+            theme: compactTheme(rawTheme),
+            content: mergeContent(rawTheme.length > 80 ? rawTheme : '', rawContent),
+            sourceText: String(entry.sourceText ?? (rawContent || rawTheme)).slice(0, 5000).trim(),
+          };
+        }) : item.lessons,
+      };
+    }),
+  };
+}
+
 export function buildLockedPlan(extraction: UploadedPlanExtraction) {
   const missingDurations = extraction.stages.flatMap((stage) => stage.lessons).filter((lesson) => lesson.duration === null);
   if (missingDurations.length) throw new RangeError('UPLOADED_PLAN_DURATION_MISSING');
@@ -80,6 +122,7 @@ export function buildLockedPlan(extraction: UploadedPlanExtraction) {
       difficulty: '',
       goal: '',
       unitCodes: [],
+      sourceText: lesson.sourceText,
     })),
   }));
   const totalHours = stages.flatMap((stage) => stage.lessons).reduce((total, lesson) => total + lesson.duration, 0);

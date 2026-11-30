@@ -6,7 +6,7 @@ import { getAuthResult, AUTH_STATUS } from '@/lib/auth/current-user';
 import { SUBJECT_CODES, resolveSubject } from '@/lib/subjects/catalog';
 import { extractCoursePlanText } from '@/lib/course-plan-upload/extract';
 import { buildCoursePlanExtractionInput, buildCoursePlanExtractionPrompt } from '@/lib/course-plan-upload/prompt';
-import { buildLockedPlan, getUploadedPlanWarnings, uploadedPlanExtractionSchema } from '@/lib/course-plan-upload/schema';
+import { buildLockedPlan, getUploadedPlanWarnings, normalizeUploadedPlanExtraction, uploadedPlanExtractionSchema } from '@/lib/course-plan-upload/schema';
 import { getSatUploadedPlanWarnings } from '@/lib/course-plan-upload/sat-review';
 import { parseModelResponse } from '@/lib/reports/model-response';
 
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     };
     const response = isDeepSeek ? await client.responses.create(payload) : await client.responses.parse(payload);
     const extraction = parseModelResponse(response, (value) => {
-      const result = uploadedPlanExtractionSchema.safeParse(value);
+      const result = uploadedPlanExtractionSchema.safeParse(normalizeUploadedPlanExtraction(value));
       return result.success ? result.data : null;
     });
     if (!extraction) return uploadFailure('COURSE_PLAN_PARSE_FAILED', 502);

@@ -1947,7 +1947,7 @@ function renderUploadedCoursePlan(result) {
     ? `${result.extraction?.title || result.fileName || '已解析课程规划'} · AI 未能确认部分时长，请补全后填写试听反馈。`
     : `${result.extraction?.title || result.fileName || '已解析课程规划'} · 以下提示仅供老师复核，系统不会修改原文件。`;
   const confirmLabel = needsDurationFix ? '补全并确认课程规划' : '确认原课程规划';
-  $('#course-plan-upload-review').innerHTML = `<header><div><p class="eyebrow">${eyebrow}</p><h3>${heading}</h3><p>${escapeHtml(description)}</p></div><div class="course-plan-review-actions"><button type="button" class="secondary-btn" data-upload-action="reselect">重新上传</button><button type="button" class="primary-btn" data-upload-action="confirm">${confirmLabel}</button></div></header>${satReviewWarnings.length ? `<section class="sat-upload-review"><strong>SAT 课程范围提示</strong><ul>${satReviewWarnings.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul><p>提示不会阻止使用原规划，也不会自动补课或删改内容。</p></section>` : ''}${warnings.length ? `<ul class="course-plan-upload-warnings">${warnings.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}${corrections.length ? `<details><summary>查看 ${corrections.length} 项文字修正</summary><ul class="course-plan-upload-warnings">${corrections.map((item) => `<li>${escapeHtml(item.original)} → ${escapeHtml(item.corrected)}</li>`).join('')}</ul></details>` : ''}<div>${stages.map((stage, stageIndex) => `<section class="uploaded-stage" data-upload-stage="${stageIndex}"><input aria-label="阶段名称" value="${escapeHtml(stage.title)}" maxlength="100" required><textarea aria-label="阶段说明" maxlength="300">${escapeHtml(stage.description || '')}</textarea><div class="uploaded-lessons">${stage.lessons.map((lesson, lessonIndex) => `<div class="uploaded-lesson" data-upload-lesson="${lessonIndex}"><select aria-label="课时时长"><option value="">未填写</option>${[0.5, 1, 1.5, 2].map((duration) => `<option value="${duration}"${Number(lesson.duration) === duration ? ' selected' : ''}>${duration}h</option>`).join('')}</select><input aria-label="课程主题" value="${escapeHtml(lesson.theme)}" maxlength="120" required><textarea aria-label="课程内容" maxlength="600">${escapeHtml(lesson.content || '')}</textarea></div>`).join('')}</div></section>`).join('')}</div>`;
+  $('#course-plan-upload-review').innerHTML = `<header><div><p class="eyebrow">${eyebrow}</p><h3>${heading}</h3><p>${escapeHtml(description)}</p></div><div class="course-plan-review-actions"><button type="button" class="secondary-btn" data-upload-action="reselect">重新上传</button><button type="button" class="primary-btn" data-upload-action="confirm">${confirmLabel}</button></div></header>${satReviewWarnings.length ? `<section class="sat-upload-review"><strong>SAT 课程范围提示</strong><ul>${satReviewWarnings.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul><p>提示不会阻止使用原规划，也不会自动补课或删改内容。</p></section>` : ''}${warnings.length ? `<ul class="course-plan-upload-warnings">${warnings.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}${corrections.length ? `<details><summary>查看 ${corrections.length} 项文字修正</summary><ul class="course-plan-upload-warnings">${corrections.map((item) => `<li>${escapeHtml(item.original)} → ${escapeHtml(item.corrected)}</li>`).join('')}</ul></details>` : ''}<div>${stages.map((stage, stageIndex) => `<section class="uploaded-stage" data-upload-stage="${stageIndex}"><input aria-label="阶段名称" value="${escapeHtml(stage.title)}" maxlength="100" required><textarea aria-label="阶段说明" maxlength="300">${escapeHtml(stage.description || '')}</textarea><div class="uploaded-lessons">${stage.lessons.map((lesson, lessonIndex) => `<div class="uploaded-lesson" data-upload-lesson="${lessonIndex}"><select aria-label="课时时长"><option value="">未填写</option>${[0.5, 1, 1.5, 2].map((duration) => `<option value="${duration}"${Number(lesson.duration) === duration ? ' selected' : ''}>${duration}h</option>`).join('')}</select><input aria-label="课程主题" value="${escapeHtml(lesson.theme)}" maxlength="120" required><textarea aria-label="课程内容" maxlength="4000">${escapeHtml(lesson.content || '')}</textarea><textarea aria-label="Excel原始内容" hidden>${escapeHtml(lesson.sourceText || '')}</textarea></div>`).join('')}</div></section>`).join('')}</div>`;
   $('#course-plan-upload-panel').classList.add('is-reviewing');
   $('#course-plan-upload-review').classList.remove('hidden');
   uploadedCoursePlanConfirmed = false;
@@ -1980,6 +1980,7 @@ function collectUploadedCoursePlan() {
       difficulty: '',
       goal: '',
       unitCodes: [],
+      sourceText: lesson.querySelector('[aria-label="Excel原始内容"]')?.value.trim() || undefined,
     })),
   }));
   const lessons = stages.flatMap((stage) => stage.lessons);
@@ -3201,7 +3202,7 @@ const layoutPlanFieldRules = {
   title: { label: '阶段名称', maximum: 100, required: true },
   description: { label: '阶段说明', maximum: 300 },
   theme: { label: '课次主题', maximum: 120, required: true },
-  content: { label: '授课内容', maximum: 600 },
+  content: { label: '授课内容', maximum: 4000 },
   goal: { label: '当课目标', maximum: 180 },
   difficulty: { label: '重难点', maximum: 180 },
   task: { label: '阶段测任务与评分依据', maximum: 120, required: true },

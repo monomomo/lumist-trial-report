@@ -12,10 +12,11 @@ const lessonSchema = z.object({
   id: z.uuid().optional(),
   duration: z.union([z.literal(0.5), z.literal(1), z.literal(1.5), z.literal(2)]),
   theme: z.string().trim().min(1).max(120),
-  content: z.string().trim().max(600),
+  content: z.string().trim().max(4000),
   difficulty: z.string().trim().max(180),
   goal: z.string().trim().max(180),
   unitCodes: z.array(z.string().trim().min(1).max(20)).max(10).optional(),
+  sourceText: z.string().trim().max(5000).optional(),
 }).strict();
 
 const coursePlanSchema = z.object({
