@@ -78,7 +78,7 @@ export function getWorkflowError(error = {}, { operation = 'generate' } = {}) {
     const path = String(error.issues?.[0]?.path || '');
     const lesson = path.match(/^coursePlan\.stages\.(\d+)\.lessons\.(\d+)\.([A-Za-z]+)/);
     if (lesson) {
-      const field = { duration: ['时长', '请使用 0.5、1、1.5 或 2 小时'], theme: ['课程主题', '请填写课程主题，最多 120 字'], content: ['授课内容', '请将授课内容控制在 600 字以内'], difficulty: ['重难点', '请将重难点控制在 180 字以内'], goal: ['教学目标', '请将教学目标控制在 180 字以内'] }[lesson[3]];
+      const field = { duration: ['时长', '请使用 0.5、1、1.5 或 2 小时'], theme: ['课程主题', '请填写课程主题，最多 120 字'], content: ['授课内容', '请将授课内容控制在 4000 字以内'], difficulty: ['重难点', '请将重难点控制在 180 字以内'], goal: ['教学目标', '请将教学目标控制在 180 字以内'] }[lesson[3]];
       if (field) return { title: '报告尚未保存', reason: `第 ${Number(lesson[1]) + 1} 阶段第 ${Number(lesson[2]) + 1} 课的${field[0]}未通过检查。`, action: `${field[1]}，然后重新保存，无需重新生成。`, category: 'save', actionId: 'edit-plan' };
     }
     const spec = INPUT_FIELDS[path.split('.')[0]];

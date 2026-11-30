@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { buildLockedPlan, getUploadedPlanWarnings, lockedCoursePlanSchema } from '../lib/course-plan-upload/schema.ts';
+import { buildLockedPlan, getUploadedPlanWarnings, lockedCoursePlanSchema, normalizeUploadedPlanExtraction, uploadedPlanExtractionSchema } from '../lib/course-plan-upload/schema.ts';
 import { buildCoursePlanExtractionPrompt, buildLockedReportInput, buildLockedReportPrompt } from '../lib/course-plan-upload/prompt.ts';
 import { getSatUploadedPlanWarnings } from '../lib/course-plan-upload/sat-review.ts';
 
@@ -52,10 +52,31 @@ test('locked plan schema rejects changed totals and unsupported durations', () =
   assert.equal(lockedCoursePlanSchema.safeParse(invalidDuration).success, false);
 });
 
+test('long teacher content becomes a short display theme without losing the original text', () => {
+  const richText = `链式法则与隐函数求导：${'结合英文题干提取已知条件并完成复合函数求导训练。'.repeat(12)}`;
+  const normalized = normalizeUploadedPlanExtraction({
+    ...structuredClone(extraction),
+    stages: [{
+      ...structuredClone(extraction.stages[0]),
+      lessons: [{ sourceNumber: '1', duration: 2, theme: richText, content: '', sourceText: richText }],
+    }],
+  });
+  const parsed = uploadedPlanExtractionSchema.parse(normalized);
+  const lesson = parsed.stages[0].lessons[0];
+  assert.ok(lesson.theme.length <= 120);
+  assert.equal(lesson.content, richText);
+  assert.equal(lesson.sourceText, richText);
+  const locked = buildLockedPlan(parsed);
+  assert.equal(locked.stages[0].lessons[0].content, richText);
+  assert.equal(locked.stages[0].lessons[0].sourceText, richText);
+});
+
 test('upload prompts restrict AI to extraction and narrative-only report work', () => {
   const extractionPrompt = buildCoursePlanExtractionPrompt('AP Biology');
   assert.match(extractionPrompt, /不新增、删除、合并、拆分或重新排序任何课次/);
   assert.match(extractionPrompt, /不改变阶段归属、课程时长、知识点或教学范围/);
+  assert.match(extractionPrompt, /文件没有固定模板/);
+  assert.match(extractionPrompt, /详细安排必须完整放入 content/);
   assert.match(extractionPrompt, /corrections/);
   const reportPrompt = buildLockedReportPrompt('AP Biology');
   assert.match(reportPrompt, /课程规划已经由老师上传并确认/);
@@ -76,6 +97,7 @@ test('upload API keeps files in memory and generates only the trial summary arou
   const reportRoute = await readFile(new URL('../app/api/generate-report/route.ts', import.meta.url), 'utf8');
   assert.match(parseRoute, /request\.formData\(\)/);
   assert.match(parseRoute, /extractCoursePlanText\(file\)/);
+  assert.match(parseRoute, /normalizeUploadedPlanExtraction\(value\)/);
   assert.match(parseRoute, /getSatUploadedPlanWarnings\(subjectCode, extraction\)/);
   assert.doesNotMatch(parseRoute, /writeFile|putObject|storage\.from/);
   assert.match(reportRoute, /lockedCoursePlan: lockedCoursePlanSchema\.optional\(\)/);

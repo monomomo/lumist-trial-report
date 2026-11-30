@@ -412,7 +412,7 @@ export async function POST(request: Request) {
       const stagesNeedingAssessment = lockedCoursePlan.stages.flatMap((item, index) => item.assessment ? [] : [{
         index, title: item.title, description: item.description,
         hours: item.lessons.reduce((sum, lesson) => sum + lesson.duration, 0),
-        topics: item.lessons.map((lesson) => lesson.theme),
+        topics: item.lessons.map((lesson) => limitText(`${lesson.theme}${lesson.content ? `：${lesson.content}` : ''}`, 1000)),
       }]);
       const requestUploadedSummary = async () => {
         const payload = {

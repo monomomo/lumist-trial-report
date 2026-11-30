@@ -8,6 +8,9 @@ export function buildCoursePlanExtractionPrompt(subjectName: string) {
 - 只允许修正明确的中英文错别字、英文拼写、大小写、空格和标点，并在 corrections 中逐项记录。
 - 文件没有明确提供的字段返回 null 或空字符串，不得推测。
 - 每个 lesson 的 sourceText 必须保留能够定位该课次的原文。
+- 文件没有固定模板。根据工作表、行列关系、合并标题和文字语义识别阶段与课次，不依赖固定列名或列顺序。
+- theme 是用于报告展示的简短课题，应概括为 120 字以内；老师的详细安排必须完整放入 content，不能为了缩短 theme 而删除信息。
+- 当一个单元格同时包含课题、知识点、训练安排和目标时，从中提炼简短 theme，并把完整原文保留在 content 和 sourceText。
 - 表格中的每一条课程记录都必须提取，不能因内容相似而省略。
 - declaredLessonCount 和 declaredHours 只记录文件明确声明的数字，不能自行计算。
 - 无法确定阶段、课次边界或时长时保留最忠实的结构，并在 ambiguities 中说明。
