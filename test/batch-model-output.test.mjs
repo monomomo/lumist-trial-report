@@ -81,3 +81,40 @@ test('outline normalization trims every bounded field and accepts numeric lesson
   assert.equal(result.stages[0].description.length, 100);
   assert.equal(result.stages[0].lessonCount, 6);
 });
+
+test('outline normalization repairs compatible stage assessment values before schema validation', () => {
+  const result = normalizeOutlineResult({stages:[{
+    title:'阶段一',
+    description:'建立核心知识框架并完成阶段检查',
+    lessonCount:4,
+    assessment:{
+      currentMasteryPercent:'40%',
+      currentMasteryEvidence:'试听课抽查 5 项能力，可独立完成 2 项',
+      targetMasteryPercent:'80%',
+      examWeight:'暂不评定',
+    },
+  }]});
+
+  assert.equal(result.stages[0].assessment.currentMasteryPercent,40);
+  assert.equal(result.stages[0].assessment.currentMasteryEvidence,'试听课抽查 5 项能力，可独立完成 2 项');
+  assert.equal(result.stages[0].assessment.targetMasteryPercent,80);
+  assert.equal(result.stages[0].assessment.examWeight,null);
+});
+
+test('outline normalization removes unsupported mastery percentages and fills nullable generated fields', () => {
+  const result = normalizeOutlineResult({stages:[{
+    title:'阶段一',
+    description:'建立核心知识框架并完成阶段检查',
+    lessonCount:4,
+    assessment:{
+      currentMasteryPercent:'60%',
+      currentMasteryEvidence:'暂无',
+      targetMasteryPercent:85,
+    },
+  }]});
+
+  assert.equal(result.stages[0].assessment.currentMasteryPercent,null);
+  assert.equal(result.stages[0].assessment.currentMasteryEvidence,null);
+  assert.equal(result.stages[0].assessment.targetMasteryPercent,85);
+  assert.equal(result.stages[0].assessment.examWeight,null);
+});

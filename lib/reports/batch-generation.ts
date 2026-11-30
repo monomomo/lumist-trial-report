@@ -146,7 +146,7 @@ async function requestStructuredOutput<T>(
     ? await client.responses.create(payload)
     : await client.responses.parse(payload);
   const modelResponse = response as typeof response & { output_parsed?: unknown; output_text?: string };
-  return parseModelResponse(modelResponse, (value) => {
+  const result = parseModelResponse(modelResponse, (value) => {
     const parsed = schema.safeParse(normalizeValue(value));
     if (!parsed.success) {
       console.error('AI structured output validation failed', {
@@ -158,6 +158,11 @@ async function requestStructuredOutput<T>(
     }
     return parsed.success ? parsed.data : null;
   });
+  if (result) return result;
+  if (modelResponse.output_parsed !== undefined && modelResponse.output_parsed !== null || modelResponse.output_text?.trim()) {
+    throw new GenerationRequestError('INVALID_RESPONSE', 502, 'AI 已返回内容，但格式检查未通过。', '请点击“继续生成”重试，无需修改课堂记录；如果反复出现，请把参考编号发给管理员。');
+  }
+  return null;
 }
 
 function getAllowedUnitCodes(subjectCode: string, planningScenario: string, teacherNotes: string) {
