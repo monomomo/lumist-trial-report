@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { generationStageLimit, normalizeOutlineResult, normalizeStageResult } from '../lib/reports/batch-model-output.ts';
+import { generatedStageAssessmentSchema } from '../lib/reports/stage-assessment.ts';
 import { SUBJECT_CODES } from '../public/report/catalog.js';
 import { getPendingStageIndexes, normalizeGeneratedStages } from '../public/report/generation-recovery.js';
 
@@ -99,6 +100,14 @@ test('outline normalization repairs compatible stage assessment values before sc
   assert.equal(result.stages[0].assessment.currentMasteryEvidence,'试听课抽查 5 项能力，可独立完成 2 项');
   assert.equal(result.stages[0].assessment.targetMasteryPercent,80);
   assert.equal(result.stages[0].assessment.examWeight,null);
+  assert.equal(generatedStageAssessmentSchema.safeParse({
+    objective:'能够独立完成核心任务',
+    examValue:'用于完成对应考试任务',
+    task:'检查核心知识和能力',
+    target:'能够独立完成并说明依据',
+    adjustment:'根据错误类型补充练习',
+    ...result.stages[0].assessment,
+  }).success,true);
 });
 
 test('outline normalization removes unsupported mastery percentages and fills nullable generated fields', () => {
