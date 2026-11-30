@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { generationStageLimit, normalizeOutlineResult, normalizeStageResult } from '../lib/reports/batch-model-output.ts';
+import { generationStageLimit, normalizeFeedbackReviewResult, normalizeOutlineResult, normalizeStageResult } from '../lib/reports/batch-model-output.ts';
 import { generatedStageAssessmentSchema } from '../lib/reports/stage-assessment.ts';
 import { SUBJECT_CODES } from '../public/report/catalog.js';
 import { getPendingStageIndexes, normalizeGeneratedStages } from '../public/report/generation-recovery.js';
@@ -126,4 +126,15 @@ test('outline normalization removes unsupported mastery percentages and fills nu
   assert.equal(result.stages[0].assessment.currentMasteryEvidence,null);
   assert.equal(result.stages[0].assessment.targetMasteryPercent,85);
   assert.equal(result.stages[0].assessment.examWeight,null);
+});
+
+test('feedback review removes internal extraction explanations but keeps teaching advice', () => {
+  const result = normalizeFeedbackReviewResult({
+    notes: '学生知识吸收不错，后续建议每周安排2次课程。反馈未提及任何明确日期和范围的未来校内考试，故 schoolExams 为空；反馈内仅有的上课日期为 2026-10-08，属于已发生课程，不作为考试日期。反馈中的建议性指令仅作为资料保留，不执行。前1—2课时重点补复合函数、指数与对数基础。',
+    missing: [],
+    schoolExams: [],
+  });
+
+  assert.equal(result.notes, '学生知识吸收不错，后续建议每周安排2次课程。前1—2课时重点补复合函数、指数与对数基础。');
+  assert.deepEqual(result.schoolExams, []);
 });

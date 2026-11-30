@@ -32,6 +32,27 @@ function normalizeOptionalText(value: unknown) {
   return normalized;
 }
 
+function cleanFeedbackNotes(value: unknown) {
+  if (typeof value !== 'string') return value;
+  const metaPattern = /schoolExams|空数组|结构化(?:字段|标记)|字段值|(?:^|[^\p{L}])null(?:[^\p{L}]|$)|不作为考试日期|(?:反馈|资料|建议性指令)[^。！？!?；;\n]{0,100}(?:不执行|仅作为资料保留)|(?:未提及|没有)[^。！？!?；;\n]{0,80}(?:未来)?校内考试[^。！？!?；;\n]{0,50}(?:为空|不提取|不生成)/iu;
+  return value
+    .split(/(?<=[。！？!?；;])|\n+/u)
+    .map((part) => part.trim())
+    .filter((part) => part && !metaPattern.test(part))
+    .join('')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+export function normalizeFeedbackReviewResult(value: unknown) {
+  if (!value || typeof value !== 'object') return value;
+  const result = value as Record<string, unknown>;
+  return {
+    ...result,
+    notes: cleanFeedbackNotes(result.notes),
+  };
+}
+
 function normalizeGeneratedAssessment(value: unknown) {
   if (!value || typeof value !== 'object') return value;
   const assessment = value as Record<string, unknown>;
