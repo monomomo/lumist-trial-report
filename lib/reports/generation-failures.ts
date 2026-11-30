@@ -27,6 +27,8 @@ export function getGenerationFailureDetails(errorCode: string, issues: readonly 
       return { reason: issue || '报告结构连续两次未达到质量要求。', suggestion: '请重新生成；如果反复出现，请把参考编号发给管理员。' };
     case 'EMPTY_MODEL_OUTPUT':
       return { reason: 'AI 本次没有返回可用报告。', suggestion: '请稍后重新生成；如果反复出现，请把参考编号发给管理员。' };
+    case 'INVALID_RESPONSE':
+      return { reason: 'AI 已返回内容，但格式检查未通过。', suggestion: '请点击“继续生成”重试，无需修改课堂记录；如果反复出现，请把参考编号发给管理员。' };
     case 'AI_SERVICE_NOT_CONFIGURED':
       return { reason: 'AI 服务当前不可用。', suggestion: '请联系管理员检查服务配置后重新生成。' };
     case 'SYSTEM_NOT_CONFIGURED':

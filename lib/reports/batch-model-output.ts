@@ -16,6 +16,37 @@ function normalizeLessonCount(value: unknown) {
   return Number(value);
 }
 
+function normalizePercent(value: unknown, fallback: number | null = null) {
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.round(value);
+  if (typeof value !== 'string') return fallback;
+  const normalized = value.trim();
+  if (!normalized || /^(?:暂无|未知|不确定|未评定|暂不评定|null|n\/a|na|-)$/i.test(normalized)) return fallback;
+  const matched = normalized.match(/^(\d{1,3})(?:\.\d+)?\s*[%％]?$/);
+  return matched ? Math.round(Number(matched[1])) : fallback;
+}
+
+function normalizeOptionalText(value: unknown) {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim();
+  if (!normalized || /^(?:暂无|未知|不确定|未评定|暂不评定|null|n\/a|na|-)$/i.test(normalized)) return null;
+  return normalized;
+}
+
+function normalizeGeneratedAssessment(value: unknown) {
+  if (!value || typeof value !== 'object') return value;
+  const assessment = value as Record<string, unknown>;
+  const currentMasteryPercent = normalizePercent(assessment.currentMasteryPercent);
+  const currentMasteryEvidence = normalizeOptionalText(assessment.currentMasteryEvidence);
+  const hasMasteryPair = currentMasteryPercent !== null && currentMasteryEvidence !== null;
+  return {
+    ...assessment,
+    currentMasteryPercent: hasMasteryPair ? currentMasteryPercent : null,
+    currentMasteryEvidence: hasMasteryPair ? currentMasteryEvidence : null,
+    targetMasteryPercent: normalizePercent(assessment.targetMasteryPercent, 80),
+    examWeight: normalizeOptionalText(assessment.examWeight),
+  };
+}
+
 export const MAX_AP_GENERATION_STAGES = 12;
 
 export function generationStageLimit(subjectCode: string) {
@@ -46,6 +77,7 @@ export function normalizeOutlineResult(value: unknown) {
         title: limitText(item.title, 50),
         description: limitText(item.description, 100),
         lessonCount: normalizeLessonCount(item.lessonCount),
+        assessment: normalizeGeneratedAssessment(item.assessment),
       };
     }) : stages,
   };
