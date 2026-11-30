@@ -53,7 +53,7 @@ export function normalizeFeedbackReviewResult(value: unknown) {
   };
 }
 
-function normalizeGeneratedAssessment(value: unknown) {
+export function normalizeGeneratedAssessment(value: unknown) {
   if (!value || typeof value !== 'object') return value;
   const assessment = value as Record<string, unknown>;
   const currentMasteryPercent = normalizePercent(assessment.currentMasteryPercent);

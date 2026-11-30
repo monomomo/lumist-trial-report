@@ -82,6 +82,12 @@ test('upload API keeps files in memory and generates only the trial summary arou
   assert.match(reportRoute, /buildLockedReportPrompt\(subject\.displayName\)/);
   assert.match(reportRoute, /buildLockedReportInput\(\{/);
   assert.match(reportRoute, /uploadedSummarySchema/);
+  assert.match(reportRoute, /uploadedStageAssessmentResultSchema/);
+  assert.match(reportRoute, /requestUploadedSummary/);
+  assert.match(reportRoute, /requestStageAssessment/);
+  assert.match(reportRoute, /buildUploadedAssessmentFallback/);
+  assert.match(reportRoute, /Math\.min\(2, stagesNeedingAssessment\.length\)/);
+  assert.doesNotMatch(reportRoute, /uploadedSummarySchema\.extend\(\{ assessments/);
   assert.match(reportRoute, /coursePlan: reportCoursePlan/);
   assert.match(reportRoute, /teacherNotice: buildTeacherNotice\(parsed\.data\.teacherNotes\)/);
   assert.doesNotMatch(reportRoute, /buildUploadedPlanReport/);

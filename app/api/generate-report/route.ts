@@ -2,7 +2,7 @@ import OpenAI from 'openai';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { generatedStageAssessmentSchema, normalizeGeneratedStageAssessment } from '@/lib/reports/stage-assessment';
+import { generatedStageAssessmentSchema, normalizeGeneratedStageAssessment, stageAssessmentSchema } from '@/lib/reports/stage-assessment';
 import { SUBJECT_CODES, resolveSubject, validateSubjectScores } from '@/lib/subjects/catalog';
 import { buildSystemPrompt, buildUserInput } from '@/lib/subjects/prompt';
 import { hasSubjectScopeViolation } from '@/lib/subjects/scope';
@@ -21,6 +21,7 @@ import { lockedCoursePlanSchema } from '@/lib/course-plan-upload/schema';
 import { buildLockedReportInput, buildLockedReportPrompt } from '@/lib/course-plan-upload/prompt';
 import { satSubjectContextShape } from '@/lib/reports/sat-context-validation.js';
 import { formatApStageExamWeight, inferApSectionCodes } from '@/lib/subjects/ap-exam-weight';
+import { normalizeGeneratedAssessment } from '@/lib/reports/batch-model-output';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -57,6 +58,8 @@ const generatedReportSchema = z.object({
 });
 
 const uploadedSummarySchema = generatedReportSchema.omit({ coursePlan: true });
+
+const uploadedStageAssessmentResultSchema = z.object({ assessment: generatedStageAssessmentSchema });
 
 const requestSchema = z.object({
   studentName: z.string().trim().min(1).max(30),
@@ -147,6 +150,31 @@ function normalizeGeneratedReportCandidate(value: unknown) {
       }),
     },
   };
+}
+
+function normalizeUploadedSummaryCandidate(value: unknown) {
+  const normalized = normalizeGeneratedReportCandidate(value);
+  if (!normalized || typeof normalized !== 'object') return normalized;
+  const { coursePlan, ...summary } = normalized as Record<string, unknown>;
+  return summary;
+}
+
+function normalizeUploadedAssessmentCandidate(value: unknown) {
+  if (!value || typeof value !== 'object') return value;
+  const result = value as Record<string, unknown>;
+  return { ...result, assessment: normalizeGeneratedAssessment(result.assessment) };
+}
+
+function buildUploadedAssessmentFallback(stageInput: { title: string; topics: string[] }) {
+  const focus = limitText([...new Set(stageInput.topics.map((item) => item.trim()).filter(Boolean))].slice(0, 3).join('、') || stageInput.title, 60);
+  return stageAssessmentSchema.parse({
+    objective: limitText(`能够围绕${focus}完成本阶段核心任务，并说明主要思路。`, 100),
+    examValue: limitText(`${focus}是完成本科目对应考试任务的重要基础。`, 100),
+    targetMasteryPercent: 80,
+    task: limitText(`重点检查${focus}的理解、方法选择和独立应用。`, 120),
+    target: '能够独立完成核心任务，并清楚说明关键依据。',
+    adjustment: '根据阶段测中的具体错因补充讲解与同类练习，确认稳定后再进入下一阶段。',
+  });
 }
 
 function buildSalesFollowUp(
@@ -386,32 +414,75 @@ export async function POST(request: Request) {
         hours: item.lessons.reduce((sum, lesson) => sum + lesson.duration, 0),
         topics: item.lessons.map((lesson) => lesson.theme),
       }]);
-      const lockedSummarySchema = uploadedSummarySchema.extend({ assessments: z.array(generatedStageAssessmentSchema) });
-      const payload = {
-        model: process.env.OPENAI_MODEL || 'gpt-5-mini',
-        input: [
-          { role: 'system' as const, content: buildLockedReportPrompt(subject.displayName) },
-          { role: 'user' as const, content: buildLockedReportInput({
-            studentName: parsed.data.studentName,
-            currentScore: parsed.data.currentScore,
-            targetScore,
-            examDate: parsed.data.examDate,
-            teacherNotes: parsed.data.teacherNotes,
-          }) + '\n以下是需要补充阶段测的阶段，请按顺序逐一输出 assessments。objective 写学生能独立完成的具体动作且与原课表一致，examValue 写这项能力在本科目考试任务中的用途，不列题量、权重或分数换算，task 只概括阶段测重点检查的知识或能力，不列测评时长、题量或逐题安排；target 用可观察的能力描述达标表现，不列分数线，adjustment 写未达标后的调整。已有起点才写进步幅度，禁止承诺最终成绩。不得改变原规划。没有待补阶段时返回空数组。\n' + JSON.stringify(stagesNeedingAssessment) },
-        ],
-        text: { format: zodTextFormat(lockedSummarySchema, 'uploaded_plan_trial_summary') },
-        reasoning: { effort: isDeepSeek ? 'none' as const : 'low' as const },
-        max_output_tokens: 8000,
+      const requestUploadedSummary = async () => {
+        const payload = {
+          model: process.env.OPENAI_MODEL || 'gpt-5-mini',
+          input: [
+            { role: 'system' as const, content: buildLockedReportPrompt(subject.displayName) },
+            { role: 'user' as const, content: buildLockedReportInput({
+              studentName: parsed.data.studentName,
+              currentScore: parsed.data.currentScore,
+              targetScore,
+              examDate: parsed.data.examDate,
+              teacherNotes: parsed.data.teacherNotes,
+            }) },
+          ],
+          text: { format: zodTextFormat(uploadedSummarySchema, 'uploaded_plan_trial_summary') },
+          reasoning: { effort: isDeepSeek ? 'none' as const : 'low' as const },
+          max_output_tokens: 5000,
+        };
+        const response = isDeepSeek ? await client.responses.create(payload) : await client.responses.parse(payload);
+        return parseModelResponse(response, (value) => {
+          const result = uploadedSummarySchema.safeParse(normalizeUploadedSummaryCandidate(value));
+          return result.success ? result.data : null;
+        });
       };
-      const response = isDeepSeek ? await client.responses.create(payload) : await client.responses.parse(payload);
-      const summary = parseModelResponse(response, (value) => {
-        const result = lockedSummarySchema.safeParse(value);
-        return result.success && result.data.assessments.length === stagesNeedingAssessment.length ? result.data : null;
-      });
-      if (!summary) return failureResponse('EMPTY_MODEL_OUTPUT', 502);
-      const { assessments, ...summaryFields } = summary;
+      let summaryFields = await requestUploadedSummary();
+      if (!summaryFields) {
+        repairAttempted = true;
+        summaryFields = await requestUploadedSummary();
+      }
+      if (!summaryFields) return failureResponse('INVALID_RESPONSE', 502);
+      const requestStageAssessment = async (stageInput: (typeof stagesNeedingAssessment)[number]) => {
+        const payload = {
+          model: process.env.OPENAI_MODEL || 'gpt-5-mini',
+          input: [
+            { role: 'system' as const, content: `你是路觅教育的课程规划助手，只为 ${subject.displayName} 的一个既有课程阶段补充家长版阶段说明。不得改变阶段名称、课时、课次、Unit、知识点或教学顺序。objective 写学生完成本阶段后能独立完成的具体动作；examValue 写该能力在本科目考试任务中的用途，不列题量、权重或分数换算；task 只概括阶段测重点，不列测评时长、题量或逐题安排；target 描述可观察的达标表现，不列分数线；adjustment 写未达标后的教学调整。没有试听课测评证据时，currentMasteryPercent 和 currentMasteryEvidence 必须为 null。targetMasteryPercent 是计划验收目标，填写 50 至 100 的整数。examWeight 返回 null，由系统根据考纲补充。` },
+            { role: 'user' as const, content: JSON.stringify(stageInput) },
+          ],
+          text: { format: zodTextFormat(uploadedStageAssessmentResultSchema, 'uploaded_plan_stage_assessment') },
+          reasoning: { effort: isDeepSeek ? 'none' as const : 'low' as const },
+          max_output_tokens: 1800,
+        };
+        const response = isDeepSeek ? await client.responses.create(payload) : await client.responses.parse(payload);
+        return parseModelResponse(response, (value) => {
+          const result = uploadedStageAssessmentResultSchema.safeParse(normalizeUploadedAssessmentCandidate(value));
+          return result.success ? normalizeGeneratedStageAssessment(result.data.assessment) : null;
+        });
+      };
+      const assessments: Array<z.infer<typeof stageAssessmentSchema> | null> = new Array(stagesNeedingAssessment.length).fill(null);
+      const assessmentFallbackIndexes: number[] = [];
+      let assessmentCursor = 0;
+      const assessmentWorker = async () => {
+        while (assessmentCursor < stagesNeedingAssessment.length) {
+          const index = assessmentCursor;
+          assessmentCursor += 1;
+          const first = await requestStageAssessment(stagesNeedingAssessment[index]);
+          if (first) {
+            assessments[index] = first;
+            continue;
+          }
+          repairAttempted = true;
+          assessments[index] = await requestStageAssessment(stagesNeedingAssessment[index]);
+          if (!assessments[index]) {
+            assessments[index] = buildUploadedAssessmentFallback(stagesNeedingAssessment[index]);
+            assessmentFallbackIndexes.push(stagesNeedingAssessment[index].index);
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(2, stagesNeedingAssessment.length) }, () => assessmentWorker()));
       reportCoursePlan.stages = reportCoursePlan.stages.map((item, index) => {
-        const generatedAssessment = item.assessment ?? normalizeGeneratedStageAssessment(assessments[stagesNeedingAssessment.findIndex((stage) => stage.index === index)]);
+        const generatedAssessment = item.assessment ?? assessments[stagesNeedingAssessment.findIndex((stage) => stage.index === index)]!;
         const stageText = [item.title,item.description,...item.lessons.flatMap((lesson) => [lesson.theme,lesson.content])].join('\n');
         const existingCodes = [...new Set(item.lessons.flatMap((lesson) => lesson.unitCodes))];
         const unitCodes = existingCodes.length ? existingCodes : inferApSectionCodes(subject.code, stageText);
@@ -427,6 +498,7 @@ export async function POST(request: Request) {
       const reviewIssues = limitQualityWarnings([
         ...getParentVoiceIssues(finalReport),
         ...getUnexpectedLanguageIssues(finalReport),
+        ...(assessmentFallbackIndexes.length ? [`第 ${assessmentFallbackIndexes.map((index) => index + 1).join('、')} 阶段的家长版阶段说明采用系统保守模板，请老师在交付前核对。`] : []),
       ]);
       stage = 'response_assembly';
       const salesFollowUp = buildSalesFollowUp(finalReport, subject.displayName, targetScore);
