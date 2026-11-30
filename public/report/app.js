@@ -137,6 +137,7 @@ function showWorkflowError(element, error, operation, progress = '') {
   element.classList.remove('hidden');
   element.setAttribute('role', 'alert');
   element.classList.add('error', 'workflow-error');
+  element.dataset.workflowFocus = message.focus || '';
   const reloadAction = message.category === 'render' ? '<button type="button" class="secondary-btn" data-workflow-action="render">重新加载报告</button>' : '';
   element.innerHTML = `<strong>${escapeHtml(message.title)}</strong><p>${escapeHtml(message.reason)}</p>${message.action ? `<p>下一步：${escapeHtml(message.action)}</p>` : ''}${progress ? `<p>${escapeHtml(progress)}</p>` : ''}<div class="workflow-actions">${action}${reloadAction}</div>${error.requestId ? `<details><summary>多次尝试仍失败？查看问题编号</summary>参考编号：${escapeHtml(error.requestId)}</details>` : ''}`;
   console.warn('report-workflow-failure', requestFailureMetadata(error, operation));
@@ -1822,7 +1823,9 @@ function setPlanningSource(value, { preserveNotice = false } = {}) {
   configureSatSubjectContext();
   const generationNotice = $('#generation-notice');
   if (!preserveNotice) {
-    generationNotice.classList.remove('error');
+    generationNotice.classList.remove('error', 'workflow-error');
+    generationNotice.removeAttribute('role');
+    generationNotice.dataset.workflowFocus = '';
     generationNotice.innerHTML = planningSource === 'upload'
       ? uploadedCoursePlanConfirmed
         ? '<strong>课程规划已锁定：</strong>请填写本次试听课反馈，再统一生成完整报告。AI 不会修改上传规划。'
@@ -2095,6 +2098,20 @@ function buildCurrentPlanningContext(lessonCount, source = currentReportData?.pl
 function clearLessonCountValidity() {
   $('#lesson-count').setCustomValidity('');
   updateLessonCountHint();
+}
+
+function clearResolvedLessonCountError() {
+  clearLessonCountValidity();
+  const range = getLessonCountRange($('#total-hours').value);
+  const requestedLessonCount = Number($('#lesson-count').value);
+  const valid = range && Number.isInteger(requestedLessonCount)
+    && requestedLessonCount >= range.minimum && requestedLessonCount <= range.maximum;
+  const notice = $('#generation-notice');
+  if (!valid || !notice.classList.contains('workflow-error') || notice.dataset.workflowFocus !== '#lesson-count') return;
+  notice.classList.remove('error', 'workflow-error');
+  notice.removeAttribute('role');
+  notice.dataset.workflowFocus = '';
+  notice.innerHTML = '<strong>课时与课次已确认：</strong>当前安排符合每次课 0.5–2 小时，可以继续生成。';
 }
 
 function updateLessonCountHint() {
@@ -2960,9 +2977,9 @@ $('#subject-select').addEventListener('change', () => {
 });
 $('#current-score').addEventListener('input', (event) => event.target.setCustomValidity(''));
 $('#target-score').addEventListener('input', (event) => event.target.setCustomValidity(''));
-$('#total-hours').addEventListener('input', clearLessonCountValidity);
+$('#total-hours').addEventListener('input', clearResolvedLessonCountError);
 $('#total-hours').addEventListener('input', updateSatMathHoursSummary);
-$('#lesson-count').addEventListener('input', (event) => event.target.setCustomValidity(''));
+$('#lesson-count').addEventListener('input', clearResolvedLessonCountError);
 $('#language-test-type').addEventListener('change', updateLanguageAssessmentFields);
 $('#language-score-scale').addEventListener('change', updateLanguageAssessmentFields);
 $('#language-overall-score').addEventListener('input', (event) => event.target.setCustomValidity(''));
