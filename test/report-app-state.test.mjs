@@ -77,6 +77,14 @@ test('summary page compacts and splits by measured A4 content height', async () 
   assert.match(styles, /\.summary-measurement-host/);
 });
 
+test('parent report identifies the assigned teacher without showing a permanent role label', async () => {
+  const source = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<small>任课教师<\/small><b id="info-teacher"><\/b>/);
+  assert.doesNotMatch(html, /info-teacher-credentials/);
+  assert.doesNotMatch(source, /\['#info-teacher-credentials', activeTeacher\?\.title\]/);
+});
+
 test('student trial summary can be edited and persisted with the report', async () => {
   const source = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   const html = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
