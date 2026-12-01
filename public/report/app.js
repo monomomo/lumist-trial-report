@@ -8,7 +8,7 @@ import { SUMMARY_FIELD_RULES, cloneReportSummary, validateReportSummary } from '
 import { buildGenerationChecklist, buildReportQualityChecks, humanizeReportWarning } from './report-quality-utils.js';
 import { PLANNING_SCENARIOS, MAX_PLANNING_FOCUS_AREAS, getPlanningScenarioSample, getPlanningFocusOptions, normalizePlanningFocusAreas, resolvePlanningScenario, getLessonCountRange } from './planning-context.js';
 import { detectInputConflicts } from './input-conflict-utils.js';
-import { FORM_DRAFT_TTL_MS, GENERATION_CHECKPOINT_TTL_MS, createExpiringRecord, readFreshRecord, createGenerationFingerprint, normalizeGeneratedStages, getPendingStageIndexes, countCompletedStages } from './generation-recovery.js';
+import { FORM_DRAFT_TTL_MS, GENERATION_CHECKPOINT_TTL_MS, createExpiringRecord, readFreshRecord, createGenerationFingerprint, normalizeGeneratedStages, getPendingStageIndexes, countCompletedStages, isUsableCheckpointOutline } from './generation-recovery.js';
 import { SAT_MATH_AREA_CONFIG, createEmptySatMathHours, sumSatMathHours, validateSatEnglishAssessment, validateSatMathHours } from './sat-context.js';
 import { normalizeGenerationInput, getGenerationAction, sameCoursePlan } from './generation-policy.js';
 import { requestReportJson, requestFailureMetadata } from './request-utils.js';
@@ -1762,11 +1762,11 @@ function loadGenerationCheckpoint(commonPayload) {
   const record = readRecoveryRecord(GENERATION_CHECKPOINT_STORAGE_KEY);
   const checkpoint = record?.payload;
   if (!checkpoint || checkpoint.fingerprint !== createGenerationFingerprint(commonPayload)) return null;
+  if (!isUsableCheckpointOutline(checkpoint.outlineResult)) return null;
   const stages = checkpoint.outlineResult?.outline?.stages;
-  if (!Array.isArray(stages) || stages.length < 1) return null;
   return {
     ...checkpoint,
-    generatedStages: normalizeGeneratedStages(checkpoint.generatedStages, stages.length),
+    generatedStages: normalizeGeneratedStages(checkpoint.generatedStages, stages.length, stages),
   };
 }
 
@@ -2530,7 +2530,7 @@ async function generateAiReport({ source, formData, subjectCode, preserveCourseP
   const outline = outlineResult.outline;
   const stages = outline.stages;
   const generatedStages = checkpoint
-    ? normalizeGeneratedStages(checkpoint.generatedStages, stages.length)
+    ? normalizeGeneratedStages(checkpoint.generatedStages, stages.length, stages)
     : new Array(stages.length);
   let completedStages = countCompletedStages(generatedStages);
   const pendingStageIndexes = getPendingStageIndexes(generatedStages);

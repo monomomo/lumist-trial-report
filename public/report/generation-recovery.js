@@ -33,11 +33,14 @@ export function createGenerationFingerprint(payload) {
   return `v1-${(hash >>> 0).toString(16).padStart(8, '0')}-${source.length}`;
 }
 
-export function normalizeGeneratedStages(value, expectedLength) {
+export function normalizeGeneratedStages(value, expectedLength, outlineStages = []) {
   if (!Array.isArray(value) || !Number.isInteger(expectedLength) || expectedLength < 1) return new Array(Math.max(0, expectedLength || 0));
   return Array.from({ length: expectedLength }, (_, index) => {
     const stage = value[index];
+    const expectedLessonCount = Number(outlineStages[index]?.lessonCount);
     if (!stage || typeof stage !== 'object' || !Array.isArray(stage.lessons) || stage.lessons.length < 1) return undefined;
+    if (Number.isInteger(expectedLessonCount) && expectedLessonCount > 0 && stage.lessons.length !== expectedLessonCount) return undefined;
+    if (!stage.lessons.every(isUsableGeneratedLesson)) return undefined;
     return stage;
   });
 }
@@ -49,6 +52,30 @@ export function getPendingStageIndexes(generatedStages) {
 
 export function countCompletedStages(generatedStages) {
   return generatedStages.filter(Boolean).length;
+}
+
+export function isUsableCheckpointOutline(value) {
+  const stages = value?.outline?.stages;
+  if (!Array.isArray(stages) || stages.length < 1) return false;
+  return stages.every((stage) => {
+    if (!stage || typeof stage !== 'object') return false;
+    if (typeof stage.title !== 'string' || !stage.title.trim()) return false;
+    if (typeof stage.description !== 'string' || !stage.description.trim()) return false;
+    if (!Number.isInteger(stage.lessonCount) || stage.lessonCount < 1 || stage.lessonCount > 10) return false;
+    if (!Number.isInteger(stage.startLessonNumber) || stage.startLessonNumber < 1) return false;
+    if (!Array.isArray(stage.durations) || stage.durations.length !== stage.lessonCount) return false;
+    return stage.durations.every((duration) => Number.isFinite(duration) && duration >= 0.5 && duration <= 2 && Number.isInteger(duration * 2));
+  });
+}
+
+function isUsableGeneratedLesson(lesson) {
+  if (!lesson || typeof lesson !== 'object') return false;
+  if (typeof lesson.theme !== 'string' || !lesson.theme.trim()) return false;
+  for (const field of ['content', 'difficulty', 'goal']) {
+    if (lesson[field] !== undefined && typeof lesson[field] !== 'string') return false;
+  }
+  if (lesson.duration === undefined) return true;
+  return Number.isFinite(lesson.duration) && lesson.duration >= 0.5 && lesson.duration <= 2 && Number.isInteger(lesson.duration * 2);
 }
 
 function stableSerialize(value) {
