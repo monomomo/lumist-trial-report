@@ -54,17 +54,16 @@ export function normalizeFeedbackReviewResult(value: unknown) {
 }
 
 export function normalizeGeneratedAssessment(value: unknown) {
-  if (!value || typeof value !== 'object') return value;
-  const assessment = value as Record<string, unknown>;
-  const currentMasteryPercent = normalizePercent(assessment.currentMasteryPercent);
-  const currentMasteryEvidence = normalizeOptionalText(assessment.currentMasteryEvidence);
-  const hasMasteryPair = currentMasteryPercent !== null && currentMasteryEvidence !== null;
+  const assessment = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const objective = normalizeOptionalText(assessment.objective) || normalizeOptionalText(assessment.task) || '能够独立完成本阶段核心知识的识别、应用与说明。';
+  const task = normalizeOptionalText(assessment.task) || `重点检查${objective.replace(/[。；;]+$/g, '')}。`;
   return {
-    ...assessment,
-    currentMasteryPercent: hasMasteryPair ? currentMasteryPercent : null,
-    currentMasteryEvidence: hasMasteryPair ? currentMasteryEvidence : null,
+    objective:limitText(objective,100),
+    examValue:limitText(normalizeOptionalText(assessment.examValue) || '用于完成本科目考试中与本阶段知识相关的任务。',100),
     targetMasteryPercent: normalizePercent(assessment.targetMasteryPercent, 80),
-    examWeight: normalizeOptionalText(assessment.examWeight),
+    task:limitText(task,120),
+    target:limitText(normalizeOptionalText(assessment.target) || '能够独立完成本阶段核心任务，并清楚说明关键依据。',100),
+    adjustment:limitText(normalizeOptionalText(assessment.adjustment) || '根据阶段测中的具体错因补充讲解与同类练习，确认稳定后再进入下一阶段。',120),
   };
 }
 

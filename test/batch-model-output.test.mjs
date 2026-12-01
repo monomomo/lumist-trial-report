@@ -83,7 +83,7 @@ test('outline normalization trims every bounded field and accepts numeric lesson
   assert.equal(result.stages[0].lessonCount, 6);
 });
 
-test('outline normalization repairs compatible stage assessment values before schema validation', () => {
+test('outline normalization removes system-owned fields and repairs AI-authored assessment values', () => {
   const result = normalizeOutlineResult({stages:[{
     title:'阶段一',
     description:'建立核心知识框架并完成阶段检查',
@@ -96,10 +96,10 @@ test('outline normalization repairs compatible stage assessment values before sc
     },
   }]});
 
-  assert.equal(result.stages[0].assessment.currentMasteryPercent,40);
-  assert.equal(result.stages[0].assessment.currentMasteryEvidence,'试听课抽查 5 项能力，可独立完成 2 项');
   assert.equal(result.stages[0].assessment.targetMasteryPercent,80);
-  assert.equal(result.stages[0].assessment.examWeight,null);
+  assert.equal(result.stages[0].assessment.currentMasteryPercent,undefined);
+  assert.equal(result.stages[0].assessment.currentMasteryEvidence,undefined);
+  assert.equal(result.stages[0].assessment.examWeight,undefined);
   assert.equal(generatedStageAssessmentSchema.safeParse({
     objective:'能够独立完成核心任务',
     examValue:'用于完成对应考试任务',
@@ -110,7 +110,7 @@ test('outline normalization repairs compatible stage assessment values before sc
   }).success,true);
 });
 
-test('outline normalization removes unsupported mastery percentages and fills nullable generated fields', () => {
+test('outline normalization fills safe assessment defaults when AI fields are missing', () => {
   const result = normalizeOutlineResult({stages:[{
     title:'阶段一',
     description:'建立核心知识框架并完成阶段检查',
@@ -122,10 +122,13 @@ test('outline normalization removes unsupported mastery percentages and fills nu
     },
   }]});
 
-  assert.equal(result.stages[0].assessment.currentMasteryPercent,null);
-  assert.equal(result.stages[0].assessment.currentMasteryEvidence,null);
+  assert.equal(result.stages[0].assessment.currentMasteryPercent,undefined);
+  assert.equal(result.stages[0].assessment.currentMasteryEvidence,undefined);
   assert.equal(result.stages[0].assessment.targetMasteryPercent,85);
-  assert.equal(result.stages[0].assessment.examWeight,null);
+  assert.equal(result.stages[0].assessment.examWeight,undefined);
+  assert.match(result.stages[0].assessment.objective,/独立完成/);
+  assert.match(result.stages[0].assessment.task,/重点检查/);
+  assert.equal(generatedStageAssessmentSchema.safeParse(result.stages[0].assessment).success,true);
 });
 
 test('feedback review removes internal extraction explanations but keeps teaching advice', () => {

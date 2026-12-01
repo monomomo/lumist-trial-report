@@ -447,7 +447,7 @@ export async function POST(request: Request) {
         const payload = {
           model: process.env.OPENAI_MODEL || 'gpt-5-mini',
           input: [
-            { role: 'system' as const, content: `你是路觅教育的课程规划助手，只为 ${subject.displayName} 的一个既有课程阶段补充家长版阶段说明。不得改变阶段名称、课时、课次、Unit、知识点或教学顺序。objective 写学生完成本阶段后能独立完成的具体动作；examValue 写该能力在本科目考试任务中的用途，不列题量、权重或分数换算；task 只概括阶段测重点，不列测评时长、题量或逐题安排；target 描述可观察的达标表现，不列分数线；adjustment 写未达标后的教学调整。没有试听课测评证据时，currentMasteryPercent 和 currentMasteryEvidence 必须为 null。targetMasteryPercent 是计划验收目标，填写 50 至 100 的整数。examWeight 返回 null，由系统根据考纲补充。` },
+            { role: 'system' as const, content: `你是路觅教育的课程规划助手，只为 ${subject.displayName} 的一个既有课程阶段补充家长版阶段说明。不得改变阶段名称、课时、课次、Unit、知识点或教学顺序。只返回 objective、examValue、targetMasteryPercent、task、target、adjustment 六个 assessment 字段，不返回当前掌握度、证据、考试权重、阶段序号或课时。objective 写学生完成本阶段后能独立完成的具体动作；examValue 写该能力在本科目考试任务中的用途，不列题量、权重或分数换算；task 只概括阶段测重点，不列测评时长、题量或逐题安排；target 描述可观察的达标表现，不列分数线；adjustment 写未达标后的教学调整。targetMasteryPercent 是计划验收目标，填写 50 至 100 的整数。` },
             { role: 'user' as const, content: JSON.stringify(stageInput) },
           ],
           text: { format: zodTextFormat(uploadedStageAssessmentResultSchema, 'uploaded_plan_stage_assessment') },
