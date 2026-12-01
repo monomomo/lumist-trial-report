@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { buildLockedPlan, getUploadedPlanWarnings, lockedCoursePlanSchema, normalizeUploadedPlanExtraction, uploadedPlanExtractionSchema } from '../lib/course-plan-upload/schema.ts';
+import { buildLockedPlan, getUploadedPlanWarnings, lockedCoursePlanSchema, normalizeLockedCoursePlanInput, normalizeUploadedPlanExtraction, uploadedPlanExtractionSchema } from '../lib/course-plan-upload/schema.ts';
 import { buildCoursePlanExtractionPrompt, buildLockedReportInput, buildLockedReportPrompt } from '../lib/course-plan-upload/prompt.ts';
 import { getSatUploadedPlanWarnings } from '../lib/course-plan-upload/sat-review.ts';
 
@@ -50,6 +50,25 @@ test('locked plan schema rejects changed totals and unsupported durations', () =
   const invalidDuration = structuredClone(plan);
   invalidDuration.stages[0].lessons[0].duration = 0.75;
   assert.equal(lockedCoursePlanSchema.safeParse(invalidDuration).success, false);
+});
+
+test('locked plans from historical reports repair legacy assessment fields before reuse', () => {
+  const plan = buildLockedPlan(extraction);
+  plan.stages[0].assessment = {
+    objective:'能够完成本阶段核心任务。',
+    currentMasteryPercent:'60%',
+    currentMasteryEvidence:'试听课中抽查 5 项能力，3 项可独立完成。',
+    targetMasteryPercent:null,
+    examWeight:null,
+    obsoleteField:'旧字段',
+  };
+  const normalized = normalizeLockedCoursePlanInput(plan);
+  const parsed = lockedCoursePlanSchema.safeParse(normalized);
+  assert.equal(parsed.success,true);
+  assert.equal(parsed.data.stages[0].assessment.currentMasteryPercent,60);
+  assert.equal(parsed.data.stages[0].assessment.targetMasteryPercent,80);
+  assert.equal(parsed.data.stages[0].assessment.examWeight,undefined);
+  assert.equal(parsed.data.stages[0].assessment.obsoleteField,undefined);
 });
 
 test('long teacher content becomes a short display theme without losing the original text', () => {

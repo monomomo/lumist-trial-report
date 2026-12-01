@@ -17,7 +17,7 @@ import { getGenerationFailureDetails } from '@/lib/reports/generation-failures';
 import { getUnexpectedLanguageIssues } from '@/lib/reports/language-quality';
 import { getAuthResult, AUTH_STATUS } from '@/lib/auth/current-user';
 import { parseModelResponse } from '@/lib/reports/model-response';
-import { lockedCoursePlanSchema } from '@/lib/course-plan-upload/schema';
+import { lockedCoursePlanSchema, normalizeLockedCoursePlanInput } from '@/lib/course-plan-upload/schema';
 import { buildLockedReportInput, buildLockedReportPrompt } from '@/lib/course-plan-upload/prompt';
 import { satSubjectContextShape } from '@/lib/reports/sat-context-validation.js';
 import { formatApStageExamWeight, inferApSectionCodes } from '@/lib/subjects/ap-exam-weight';
@@ -357,7 +357,10 @@ export async function POST(request: Request) {
     }
 
     stage = 'request_validation';
-    const parsed = requestSchema.safeParse(await readRequestBody(request));
+    const requestBody = await readRequestBody(request);
+    const parsed = requestSchema.safeParse(requestBody && typeof requestBody === 'object' && 'lockedCoursePlan' in requestBody
+      ? {...requestBody,lockedCoursePlan:normalizeLockedCoursePlanInput(requestBody.lockedCoursePlan)}
+      : requestBody);
     if (!parsed.success) {
       return failureResponse('INVALID_INPUT', 400, { issues: parsed.error.issues.map((issue) => ({ path: issue.path.map(String).join('.'), code: issue.code })) });
     }

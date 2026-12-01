@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { stageAssessmentSchema } from '../reports/stage-assessment.ts';
+import { normalizePersistedAssessment } from '../reports/batch-model-output.ts';
 
 export const uploadedLessonSchema = z.object({
   sourceNumber: z.string().trim().max(30).nullable(),
@@ -67,6 +68,25 @@ export const lockedCoursePlanSchema = z.object({
 
 export type UploadedPlanExtraction = z.infer<typeof uploadedPlanExtractionSchema>;
 export type LockedCoursePlan = z.infer<typeof lockedCoursePlanSchema>;
+
+export function normalizeLockedCoursePlanInput(value: unknown) {
+  if (!value || typeof value !== 'object') return value;
+  const plan = value as Record<string, unknown>;
+  if (!Array.isArray(plan.stages)) return value;
+  return {
+    ...plan,
+    stages:plan.stages.map((stage) => {
+      if (!stage || typeof stage !== 'object') return stage;
+      const item = stage as Record<string, unknown>;
+      return {
+        ...item,
+        ...(item.assessment && typeof item.assessment === 'object'
+          ? {assessment:normalizePersistedAssessment(item.assessment)}
+          : {}),
+      };
+    }),
+  };
+}
 
 function compactTheme(value: string) {
   const normalized = value.replace(/\s+/g, ' ').trim();
