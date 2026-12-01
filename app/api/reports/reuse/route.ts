@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { AUTH_STATUS, getAuthResult } from '@/lib/auth/current-user';
 import { createClient } from '@/lib/supabase/server';
 import { generationSnapshotSchema } from '@/lib/reports/generation-snapshot';
-import { lockedCoursePlanSchema } from '@/lib/course-plan-upload/schema';
+import { lockedCoursePlanSchema, normalizeLockedCoursePlanInput } from '@/lib/course-plan-upload/schema';
 import { resolveSubject } from '@/lib/subjects/catalog';
 import { getGenerationAction, sameCoursePlan } from '@/public/report/generation-policy.js';
 
@@ -18,7 +18,10 @@ export async function POST(request: Request) {
   if (auth.status !== AUTH_STATUS.AUTHENTICATED || !auth.user || auth.user.role === 'management') {
     return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
   }
-  const parsed = requestSchema.safeParse(await request.json().catch(() => null));
+  const requestBody = await request.json().catch(() => null);
+  const parsed = requestSchema.safeParse(requestBody && typeof requestBody === 'object' && 'lockedCoursePlan' in requestBody
+    ? {...requestBody,lockedCoursePlan:normalizeLockedCoursePlanInput(requestBody.lockedCoursePlan)}
+    : requestBody);
   if (!parsed.success) return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400 });
   const input = parsed.data;
   const supabase = await createClient();
