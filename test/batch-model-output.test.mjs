@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { generationStageLimit, normalizeFeedbackReviewResult, normalizeOutlineResult, normalizeStageResult } from '../lib/reports/batch-model-output.ts';
-import { generatedStageAssessmentSchema } from '../lib/reports/stage-assessment.ts';
+import { generationStageLimit, normalizeFeedbackReviewResult, normalizeOutlineResult, normalizeStageGenerationRequest, normalizeStageResult } from '../lib/reports/batch-model-output.ts';
+import { generatedStageAssessmentSchema, stageAssessmentSchema } from '../lib/reports/stage-assessment.ts';
 import { SUBJECT_CODES } from '../public/report/catalog.js';
 import { getPendingStageIndexes, normalizeGeneratedStages } from '../public/report/generation-recovery.js';
 
@@ -140,4 +140,47 @@ test('feedback review removes internal extraction explanations but keeps teachin
 
   assert.equal(result.notes, '学生知识吸收不错，后续建议每周安排2次课程。前1—2课时重点补复合函数、指数与对数基础。');
   assert.deepEqual(result.schoolExams, []);
+});
+
+test('stage request normalization accepts checkpoints saved before system-owned assessment fields were removed', () => {
+  const request = normalizeStageGenerationRequest({
+    operation:'stage',
+    studentName:'测试学生',
+    currentScore:'3',
+    targetScore:'5',
+    examDate:'2027年5月',
+    totalHours:8,
+    lessonCount:8,
+    planningScenario:'synchronous',
+    planningFocusAreas:[],
+    includeExamTraining:false,
+    teacherNotes:'学生正在同步学习 AP Calculus AB，需要按当前进度继续规划后续课程。',
+    subjectCode:'ap_calculus_ab',
+    stage:{
+      title:'复合函数与链式法则',
+      description:'先巩固复合函数识别，再完成链式法则应用。',
+      lessonCount:1,
+      unitCodes:['calc_u3'],
+      assessment:{
+        objective:'能够独立识别复合函数并完成链式法则求导。',
+        examValue:'用于完成复合函数求导相关考试任务。',
+        currentMasteryPercent:null,
+        currentMasteryEvidence:null,
+        targetMasteryPercent:80,
+        examWeight:null,
+        task:'重点检查复合函数识别与链式法则应用。',
+        target:'能够独立完成核心任务并说明依据。',
+        adjustment:'根据错因补充同类练习后复测。',
+      },
+    },
+    stageIndex:0,
+    stageCount:8,
+    startLessonNumber:1,
+    durations:[1],
+    previousStageTitle:'',
+    nextStageTitle:'导数应用',
+  });
+  assert.equal(stageAssessmentSchema.safeParse(request.stage.assessment).success,true);
+  assert.equal(request.stage.assessment.currentMasteryPercent,undefined);
+  assert.equal(request.stage.assessment.examWeight,undefined);
 });

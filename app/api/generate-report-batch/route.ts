@@ -8,6 +8,7 @@ import {
   outlineGenerationRequestSchema,
   stageGenerationRequestSchema,
 } from '@/lib/reports/batch-generation';
+import { normalizeStageGenerationRequest } from '@/lib/reports/batch-model-output';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
     stage = 'request_validation';
     const body = await request.json().catch(() => null);
     const operation = body && typeof body === 'object' && 'operation' in body ? String(body.operation) : '';
-    const parsed = operation === 'outline' ? outlineGenerationRequestSchema.safeParse(body) : stageGenerationRequestSchema.safeParse(body);
+    const parsed = operation === 'outline' ? outlineGenerationRequestSchema.safeParse(body) : stageGenerationRequestSchema.safeParse(normalizeStageGenerationRequest(body));
     if (!parsed.success) return fail('INVALID_INPUT', 400, '填写信息未通过检查。', parsed.error.issues.map((issue) => ({ path: issue.path.map(String).join('.'), code: issue.code })));
     stage = 'model_generation';
     const result = parsed.data.operation === 'outline' ? await generateReportOutline(parsed.data) : await generateReportStage(parsed.data);
