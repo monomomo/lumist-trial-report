@@ -184,3 +184,39 @@ test('stage request normalization accepts checkpoints saved before system-owned 
   assert.equal(request.stage.assessment.currentMasteryPercent,undefined);
   assert.equal(request.stage.assessment.examWeight,undefined);
 });
+
+test('stage request normalization repairs partial and loosely typed legacy assessments', () => {
+  const request = normalizeStageGenerationRequest({
+    stage:{
+      assessment:{
+        objective:'识别复合函数并完成链式法则求导。',
+        currentMasteryPercent:'40%',
+        currentMasteryEvidence:'试听课抽查中，5 项基础能力有 2 项可独立完成。',
+        targetMasteryPercent:'暂不评定',
+        examWeight:'旧版模型填写的权重',
+        obsoleteField:'旧字段',
+      },
+    },
+  });
+  assert.equal(stageAssessmentSchema.safeParse(request.stage.assessment).success,true);
+  assert.equal(request.stage.assessment.currentMasteryPercent,40);
+  assert.equal(request.stage.assessment.targetMasteryPercent,80);
+  assert.equal(request.stage.assessment.examWeight,undefined);
+  assert.equal(request.stage.assessment.obsoleteField,undefined);
+  assert.match(request.stage.assessment.task,/重点检查/);
+});
+
+test('stage request normalization drops mastery percentages without supporting evidence', () => {
+  const request = normalizeStageGenerationRequest({
+    stage:{
+      assessment:{
+        task:'重点检查核心知识。',
+        target:'能够独立完成核心任务。',
+        adjustment:'根据错因安排补充练习。',
+        currentMasteryPercent:60,
+      },
+    },
+  });
+  assert.equal(stageAssessmentSchema.safeParse(request.stage.assessment).success,true);
+  assert.equal(request.stage.assessment.currentMasteryPercent,undefined);
+});

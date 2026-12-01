@@ -9,6 +9,7 @@ import {
   normalizeGeneratedStages,
   getPendingStageIndexes,
   countCompletedStages,
+  isUsableCheckpointOutline,
 } from '../public/report/generation-recovery.js';
 
 test('recovery records expire at their configured deadline', () => {
@@ -46,4 +47,37 @@ test('only valid completed stages are resumed', () => {
 
 test('new sparse stage arrays treat every slot as pending', () => {
   assert.deepEqual(getPendingStageIndexes(new Array(5)), [0, 1, 2, 3, 4]);
+});
+
+test('checkpoint resumes only stages whose lesson count and lesson fields are complete', () => {
+  const outlineStages = [
+    { lessonCount: 2 },
+    { lessonCount: 1 },
+    { lessonCount: 1 },
+  ];
+  const lesson = { theme: '链式法则', content: '复合函数求导', difficulty: '辨认函数层级', goal: '独立完成求导', duration: 1 };
+  const generatedStages = normalizeGeneratedStages([
+    { lessons: [lesson] },
+    { lessons: [{ ...lesson, theme: '' }] },
+    { lessons: [lesson] },
+  ], 3, outlineStages);
+  assert.deepEqual(getPendingStageIndexes(generatedStages), [0, 1]);
+  assert.equal(countCompletedStages(generatedStages), 1);
+});
+
+test('checkpoint outline must contain complete scheduling metadata', () => {
+  const outlineResult = {
+    outline: {
+      stages: [{
+        title: '基础衔接',
+        description: '补齐复合函数基础',
+        lessonCount: 2,
+        startLessonNumber: 1,
+        durations: [1, 1],
+      }],
+    },
+  };
+  assert.equal(isUsableCheckpointOutline(outlineResult), true);
+  assert.equal(isUsableCheckpointOutline({ outline: { stages: [{ ...outlineResult.outline.stages[0], durations: [2] }] } }), false);
+  assert.equal(isUsableCheckpointOutline({ outline: { stages: [{ ...outlineResult.outline.stages[0], startLessonNumber: null }] } }), false);
 });

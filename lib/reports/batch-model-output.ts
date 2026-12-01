@@ -110,11 +110,22 @@ export function normalizeStageGenerationRequest(value: unknown) {
   const stage = request.stage as Record<string, unknown>;
   if (!stage.assessment || typeof stage.assessment !== 'object') return value;
   const assessment = stage.assessment as Record<string, unknown>;
+  const normalizedAssessment = normalizeGeneratedAssessment(assessment);
+  const currentMasteryPercent = normalizePercent(assessment.currentMasteryPercent);
+  const currentMasteryEvidence = normalizeOptionalText(assessment.currentMasteryEvidence);
   return {
     ...request,
     stage:{
       ...stage,
-      assessment:Object.fromEntries(Object.entries(assessment).filter(([, fieldValue]) => fieldValue !== null)),
+      assessment:{
+        ...normalizedAssessment,
+        ...(currentMasteryPercent !== null && currentMasteryEvidence
+          ? {
+              currentMasteryPercent:Math.min(100,Math.max(0,currentMasteryPercent)),
+              currentMasteryEvidence:limitText(currentMasteryEvidence,100),
+            }
+          : {}),
+      },
     },
   };
 }
