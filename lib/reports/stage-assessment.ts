@@ -22,23 +22,19 @@ function validateMasteryEvidence(assessment: {currentMasteryPercent?: number | n
 export const stageAssessmentSchema = z.object(stageAssessmentShape).strict().superRefine(validateMasteryEvidence);
 
 export const generatedStageAssessmentSchema = z.object({
-  ...stageAssessmentShape,
   objective:z.string().trim().min(1).max(100),
   examValue:z.string().trim().min(1).max(100).regex(/^(?![\s\S]*(?:(?:等同|相当于).{0,8}[五5]分))[\s\S]+$/),
-  currentMasteryPercent:z.number().int().min(0).max(100).nullable(),
-  currentMasteryEvidence:z.string().trim().min(1).max(100).nullable(),
   targetMasteryPercent:z.number().int().min(50).max(100),
-  examWeight:z.string().trim().max(160).nullable(),
-}).strict().superRefine(validateMasteryEvidence);
+  task:z.string().trim().min(1).max(120),
+  target:z.string().trim().min(1).max(100),
+  adjustment:z.string().trim().min(1).max(120),
+}).strict();
 
 export function normalizeGeneratedStageAssessment(assessment: z.infer<typeof generatedStageAssessmentSchema>): z.infer<typeof stageAssessmentSchema> {
   return {
     objective:assessment.objective,
     examValue:assessment.examValue,
-    currentMasteryPercent:assessment.currentMasteryPercent ?? undefined,
-    currentMasteryEvidence:assessment.currentMasteryEvidence ?? undefined,
     targetMasteryPercent:assessment.targetMasteryPercent,
-    examWeight:assessment.examWeight ?? undefined,
     task:assessment.task,
     target:assessment.target,
     adjustment:assessment.adjustment,
