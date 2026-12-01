@@ -103,6 +103,22 @@ export function normalizeOutlineResult(value: unknown) {
   };
 }
 
+export function normalizeStageGenerationRequest(value: unknown) {
+  if (!value || typeof value !== 'object') return value;
+  const request = value as Record<string, unknown>;
+  if (!request.stage || typeof request.stage !== 'object') return value;
+  const stage = request.stage as Record<string, unknown>;
+  if (!stage.assessment || typeof stage.assessment !== 'object') return value;
+  const assessment = stage.assessment as Record<string, unknown>;
+  return {
+    ...request,
+    stage:{
+      ...stage,
+      assessment:Object.fromEntries(Object.entries(assessment).filter(([, fieldValue]) => fieldValue !== null)),
+    },
+  };
+}
+
 function normalizeUnitCode(value: unknown, allowedUnitCodes: string[]) {
   if (typeof value !== 'string') return value;
   const normalized = value.trim();
