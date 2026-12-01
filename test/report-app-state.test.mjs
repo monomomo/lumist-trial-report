@@ -262,7 +262,8 @@ test('generation rejects missing authentication configuration and malformed subj
   assert.match(routeSource, /auth\.status === AUTH_STATUS\.SUPABASE_NOT_CONFIGURED/);
   assert.match(routeSource, /failureResponse\('SYSTEM_NOT_CONFIGURED'/);
   assert.match(routeSource, /subjectCode: z\.enum\(SUBJECT_CODES/);
-  assert.match(routeSource, /safeParse\(await readRequestBody\(request\)\)/);
+  assert.match(routeSource, /const requestBody = await readRequestBody\(request\)/);
+  assert.match(routeSource, /lockedCoursePlan:normalizeLockedCoursePlanInput\(requestBody\.lockedCoursePlan\)/);
 });
 
 test('course plan hour changes require confirmation and update the form total', async () => {
