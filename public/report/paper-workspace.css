@@ -628,6 +628,7 @@
   .paper-plan-lesson-actions button { white-space:nowrap; }
   .paper-plan-new-fields label { display:grid; gap:4px; min-width:0; color:var(--paper-muted); font-size:12px; }
   .paper-plan-new-fields textarea { min-height:56px; }
+  .paper-plan-new-fields.paper-stage-edit-fields { grid-template-columns:1fr; max-width:620px; padding-inline:10px; }
   .paper-plan-dialog button:not(:disabled):hover { background:#fff0c5; }
   .paper-plan-dialog button:is([aria-label^="删除"],[data-cancel-plan],[data-ui-cancel]):not(:disabled):hover,
   .paper-view .ant-btn-dangerous:not(:disabled):hover { background:#fff0ec; border-color:#e9a496; color:#a23824; }

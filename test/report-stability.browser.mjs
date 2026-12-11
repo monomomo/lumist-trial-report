@@ -185,25 +185,17 @@ try {
   await page.waitForFunction(() => document.querySelector('#report-view.active .eyebrow')?.textContent === '报告已保存');
   assert.equal(requests.filter((item) => item.path === '/api/generate-report-batch').length, 2);
   assert.equal(record.course_plan.stages[0].assessment.target, '至少 8/10');
-  assert.match(await page.locator('.plan-overview-stage').first().textContent(), /至少 8\/10/);
+  assert.equal(await page.locator('#parent-report .compact-plan-stage').count(), 1);
   console.log('PASS: explicit replanning calls outline and stage generation');
   await page.locator('#report-view:not(.paper-source-editing) #parent-report.layout-edit-mode').waitFor();
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.locator('.reference-plan-page').first().evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
   await page.locator('#report-view [data-paper-chapter="plan"][aria-current]').waitFor();
-  await page.getByRole('button', { name: '调整课次结构' }).click();
-  const planDialog = page.getByRole('dialog', { name: '调整课次结构' });
-  const originalLesson = await planDialog.getByRole('textbox', { name: '第 1 课主题' }).inputValue();
-  await planDialog.getByRole('button', { name: '第 1 课详情', exact: true }).click();
-  const firstGoal = planDialog.getByRole('textbox', { name: '第 1 课当课目标' });
-  assert.ok((await firstGoal.inputValue()).trim());
-  await firstGoal.fill('复验已有课程可编辑');
-  await planDialog.getByRole('button', { name: '复制第 1 课', exact: true }).click();
-  await planDialog.getByRole('textbox', { name: '第 2 课主题' }).fill('新课次主题');
-  await planDialog.getByRole('button', { name: '上移第 2 课', exact: true }).click();
-  assert.equal(await planDialog.getByRole('textbox', { name: '第 1 课主题' }).inputValue(), '新课次主题');
-  await planDialog.getByRole('button', { name: '删除第 1 课', exact: true }).click();
-  assert.equal(await planDialog.getByRole('textbox', { name: '第 1 课主题' }).inputValue(), originalLesson);
+  await page.getByRole('button', { name: '调整阶段规划' }).click();
+  const planDialog = page.getByRole('dialog', { name: '调整阶段规划' });
+  assert.ok((await planDialog.getByRole('textbox', { name: '阶段 1 名称' }).inputValue()).trim());
+  assert.equal(await planDialog.locator('[data-lesson-row]').count(), 0);
+  await planDialog.getByRole('textbox', { name: '阶段重点' }).fill('放弃此次阶段修改');
   await planDialog.getByRole('button', { name: '取消', exact: true }).click();
   await page.locator('#report-view [data-paper-chapter="summary"]').click();
   await page.locator('#overview-text').click();
@@ -221,10 +213,10 @@ try {
   await source.waitFor();
   assert.equal(await page.locator('#new-view').isVisible(), false);
   assert.equal(await page.locator('#parent-conclusion').inputValue(), edited);
-  await page.locator('#parent-conclusion').fill('放弃这次资料修改');
+  await page.locator('#teacher-notes').fill('放弃这次资料修改');
   await page.getByRole('button', { name: '取消修改' }).click();
   assert.equal(await page.locator('#overview-text').textContent(), edited);
-  console.log('PASS: paper directory tracks scrolling, the course list supports row actions and source editing stays on the same report');
+  console.log('PASS: paper directory tracks scrolling, the phase editor omits lessons and source editing stays on the same report');
 
   reusableId = id;
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -344,7 +336,7 @@ try {
   await page.locator('#save-report').click();
   console.log('PASS: rendering failures offer saving and reloading the valid report without regenerating');
 
-  await page.route(/-print\.jpg(?:\?|$)/, (route) => route.abort('failed'));
+  await page.route(/test-image-failure/, (route) => route.abort('failed'));
   failHistory = true;
   await page.getByRole('button', { name: '历史报告', exact: true }).click();
   await page.locator('#history-error-notice').waitFor();
@@ -355,8 +347,8 @@ try {
   await page.locator('#report-view').waitFor({ state: 'visible' });
   console.log('PASS: historical lookup errors can be retried in place without regenerating reports');
 
-  await page.locator('#report-cover-image').evaluate(image => {
-    image.dataset.printSrc += '?test-image-failure';
+  await page.locator('#parent-report .report-contents-page img').evaluate(image => {
+    image.src += '?test-image-failure';
   });
   await page.evaluate(() => { window.print = () => { window.testPrintCalls = (window.testPrintCalls || 0) + 1; }; });
   await page.locator('#print-report').click();
@@ -365,7 +357,10 @@ try {
   assert.equal(await page.locator('#print-report').isEnabled(), true);
   assert.equal(await page.evaluate(() => window.testPrintCalls || 0), 0);
   console.log('PASS: image failures stop incomplete PDF export, explain the next step, and restore the export button');
-  await page.unroute(/-print\.jpg(?:\?|$)/);
+  await page.unroute(/test-image-failure/);
+  await page.locator('#parent-report .report-contents-page img').evaluate(image => {
+    image.src = image.src.split('?')[0];
+  });
 
   await page.getByRole('button', { name: '新建试听报告', exact: true }).click();
   await showFormModule('planning');
@@ -425,7 +420,7 @@ try {
     ...report.coursePlan.stages[0], title:'阶段' + index + '阶段主题'.repeat(12),
     description:'本阶段练习与课堂反馈'.repeat(12),
     assessment:{ objective:'能独立判断函数是否连续并解释依据', task:'完成阶段测', target:'根据阶段测试检验学习表现'.repeat(9), adjustment:'复练后再次测评' },
-    lessons:[report.coursePlan.stages[0].lessons[0]],
+    lessons:[{ ...report.coursePlan.stages[0].lessons[0], ...(index === 19 ? {theme:'考前全真模考'} : {}) }],
   }));
   const longPlan = { ...report.coursePlan, totalHours:20, stages:longStages };
   record = { ...record, course_plan:longPlan, report_data:{ ...record.report_data, coursePlan:longPlan,
@@ -433,24 +428,16 @@ try {
   } };
   await page.getByRole('button', {name:'历史报告', exact:true}).click();
   await page.locator('[data-history-id]').click();
-  await page.waitForFunction(() => document.querySelectorAll('.plan-overview-stage').length === 20);
-  await page.locator('.reference-plan-page').getByRole('heading',{name:'校内考试安排',exact:true,includeHidden:true}).waitFor({state:'attached'});
+  await page.waitForFunction(() => document.querySelectorAll('#parent-report .compact-plan-stage').length === 20);
+  assert.equal(await page.locator('#parent-report .compact-plan-stage .plan-tag-mock').count(), 1);
   assert.match(await page.locator('.reference-plan-page').getByText('校内单元测验 · 日期待确认',{exact:true}).textContent(),/日期待确认/);
-  await page.getByRole('link', { name:'查看阶段 2 的课次' }).click();
-  const detail = page.locator('.plan-stage-group[data-stage-index="1"]').first();
-  await page.waitForFunction(() => {
-    const stage = document.querySelector('.plan-stage-group[data-stage-index="1"]');
-    const bar = document.querySelector('.report-navigation');
-    return stage.getBoundingClientRect().top >= bar.getBoundingClientRect().bottom
-      && stage.getBoundingClientRect().top < bar.getBoundingClientRect().bottom + 50;
-  });
-  assert.equal(await detail.isVisible(), true);
+  await page.locator('#report-view [data-paper-chapter="plan"]').click();
   const stageMenu = page.locator('.paper-stage-jump');
   await stageMenu.locator('summary').click();
   assert.equal(await stageMenu.locator('.paper-stage-choice').count(), 20);
   await stageMenu.locator('.paper-stage-choice').nth(3).click();
   assert.equal(await stageMenu.getAttribute('open'), null);
-  await page.getByRole('button', { name:'调整课次结构' }).click();
+  await page.getByRole('button', { name:'调整阶段规划' }).click();
   assert.equal(await planDialog.getByRole('button', { name:'编辑阶段 4', exact:true }).getAttribute('aria-current'), 'true');
   await planDialog.getByRole('button', { name:'编辑阶段 2', exact:true }).click();
   assert.equal(await planDialog.getByRole('textbox', { name:'阶段 2 名称' }).count(), 1);
@@ -469,27 +456,35 @@ try {
 
   await planDialog.getByRole('button', { name:'取消', exact:true }).click();
   await page.emulateMedia({ media:'print' });
-  const detailLinks = await page.locator('.report-stage-page-link').evaluateAll(links => links.map(link => {
-    const target = document.getElementById(link.hash.slice(1));
-    return Boolean(target?.matches('.report-detail-page')) && link.textContent.includes(target.querySelector('.report-page-number span').textContent.split(' / ')[0]);
+  assert.equal(await page.locator('#report-operation-notice').isVisible(), false);
+  const layout = await page.locator('#parent-report > .report-page').evaluateAll(pages => ({
+    size: pages.length,
+    stageCount: pages.flatMap(sheet => [...sheet.querySelectorAll('.compact-plan-stage')]).length,
+    clipped: pages.some(sheet => sheet.scrollHeight > sheet.clientHeight + 1),
+    contents: [...pages[0].querySelectorAll('[data-contents-page]')].map(item => [
+      Number(item.textContent), pages.findIndex(sheet => sheet.id === item.dataset.contentsPage) + 1,
+    ]),
   }));
-  assert.equal(detailLinks.length, 20);
-  assert.ok(detailLinks.every(Boolean));
-  const occupied = await page.locator('.report-detail-page').evaluateAll(pages => pages.every(sheet =>
-    sheet.querySelector('.plan-lesson-row') && sheet.scrollHeight <= sheet.clientHeight + 1));
-  assert.ok(occupied);
-  console.log('PASS: twenty stages paginate with physical PDF page ranges and stable stage links');
+  assert.ok(layout.size <= 10 && layout.size > 4);
+  assert.equal(layout.stageCount, 20);
+  assert.equal(layout.clipped, false);
+  assert.ok(layout.contents.every(([label, page]) => label === page && page > 0));
+  if (process.env.REPORT_TEST_LONG_PDF) {
+    await page.pdf({path:process.env.REPORT_TEST_LONG_PDF, preferCSSPageSize:true, printBackground:true});
+  }
+  console.log('PASS: twenty stages paginate with a live table of contents and no content clipped');
   await page.emulateMedia({ media:'screen' });
   record = shortRecord;
   await page.getByRole('button', { name: '历史报告', exact: true }).click();
   await page.locator('[data-history-id]').click();
   await page.locator('#parent-report.layout-edit-mode').waitFor();
-  await page.locator('#regenerate-report').click();
   const manuallyWritten = '这段是老师写给家长的试听结论。';
-  await page.locator('#parent-conclusion').fill(manuallyWritten);
+  await page.locator('#report-view [data-paper-chapter="summary"]').click();
+  await page.locator('#overview-text').click();
+  await inline.getByLabel('本次试听结论').fill(manuallyWritten);
   const manualStart = requests.length;
   const savedConclusion = page.waitForResponse(response => response.url().endsWith('/api/reports') && response.request().method() === 'PATCH');
-  await submit();
+  await inline.getByRole('button', {name:'应用修改'}).click();
   await savedConclusion;
   assert.equal(record.report_data.overview, manuallyWritten);
   assert.equal(record.course_plan.stages.length, shortRecord.course_plan.stages.length);
@@ -508,20 +503,23 @@ try {
   await page.emulateMedia({ media: 'print' });
   assert.deepEqual(await conclusionGeometry(), previewGeometry);
   assert.equal(await page.locator('#report-view .paper-rail').isVisible(), false);
-  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  assert.equal(await page.locator('#parent-report .reference-plan-page').count(), 1);
+  const pdf = await page.pdf({ path: process.env.REPORT_TEST_SHORT_PDF, preferCSSPageSize: true, printBackground: true });
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   await page.emulateMedia({ media: 'screen' });
   console.log('PASS: hand-written conclusions update the same report and appear in the A4 preview and PDF');
   await page.getByRole('button', { name: '继续编辑' }).click();
   await page.locator('#report-view [data-paper-chapter="plan"]').click();
-  await page.getByRole('button', { name: '调整课次结构' }).click();
-  await planDialog.getByRole('textbox', { name: '第 1 课主题' }).fill('课次结构修改后的第一课');
+  await page.getByRole('button', { name: '调整阶段规划' }).click();
+  const savedLessons = teachingPlan(record.course_plan.stages[0].lessons);
+  await planDialog.getByRole('textbox', { name: '阶段 1 名称' }).fill('阶段名称已更新');
   const savedPlan = page.waitForResponse(response => response.url().endsWith('/api/reports') && response.request().method() === 'PATCH');
   await planDialog.getByRole('button', { name: '应用到报告' }).click();
   await savedPlan;
-  assert.equal(record.course_plan.stages[0].lessons[0].theme, '课次结构修改后的第一课');
-  assert.equal(await page.locator('[data-layout-path="plan.0.lessons.0.theme"]').first().textContent(), '课次结构修改后的第一课');
-  console.log('PASS: applying the course list updates the printed plan and saves the same history record');
+  assert.deepEqual(teachingPlan(record.course_plan.stages[0].lessons), savedLessons);
+  assert.equal(record.course_plan.stages[0].title, '阶段名称已更新');
+  assert.equal(await page.locator('#parent-report [data-layout-path="plan.0.title"]').textContent(), '阶段名称已更新');
+  console.log('PASS: applying the phase editor updates the printed plan and saves the same history record');
   await page.setViewportSize({ width:390, height:844 });
   const mobileReport = page.locator('#parent-report.layout-edit-mode');
   await page.waitForFunction(() => {

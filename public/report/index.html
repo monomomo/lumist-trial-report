@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>路觅教育｜试听课报告生成器</title>
-    <link rel="stylesheet" href="styles.css?v=stage-percent-1" />
-    <link rel="stylesheet" href="paper-workspace.css?v=14" />
+    <link rel="stylesheet" href="styles.css?v=compact-report-1" />
+    <link rel="stylesheet" href="paper-workspace.css?v=compact-report-1" />
   </head>
   <body>
     <div class="app-shell">
@@ -305,14 +305,17 @@
           <section id="parent-reading" class="parent-reading hidden" aria-label="家长版阅读预览"></section>
 
           <div id="parent-report" class="report-document teacher-workspace-mode">
-            <article class="report-page cover-page delivery-only">
-              <img
-                id="report-cover-image"
-                src="assets/lumist-sat-cover.png"
-                data-screen-src="assets/lumist-sat-cover.png"
-                data-print-src="assets/lumist-sat-cover-print.jpg"
-                alt="路觅 SAT 学员学情报告封面"
-              />
+            <article class="report-page report-contents-page">
+              <img class="report-brand-header" src="assets/lumist-report-header-black.png" alt="路觅教育" />
+              <p class="page-kicker">试听课报告</p>
+              <h2 id="contents-report-title">个性化学习报告</h2>
+              <p id="contents-report-subject" class="contents-report-subject"></p>
+              <nav class="report-contents" aria-label="报告目录">
+                <h3>报告目录</h3>
+                <a href="#report-trial-summary"><span><b>试听学情</b><small>课堂表现与后续学习建议</small></span><strong data-contents-page="report-trial-summary"></strong></a>
+                <a href="#report-plan-overview"><span><b>课程规划</b><small>课时分配、知识点与阶段测</small></span><strong data-contents-page="report-plan-overview"></strong></a>
+                <a href="#report-services"><span><b>配套服务</b><small>模考系统与班主任跟进</small></span><strong data-contents-page="report-services"></strong></a>
+              </nav>
             </article>
 
             <article class="report-page summary-page" id="report-trial-summary">
@@ -366,317 +369,23 @@
                   <h3 class="subheading">后续需要优先提升的内容</h3>
                   <div id="needs-list" class="needs-list"></div>
                 </div>
-                <section class="report-recent-plan" hidden></section>
               </div>
             </article>
 
-            <article class="report-page hour-plan">
-              <div class="page-kicker">02 / 详细课程规划 · 01</div>
-              <h2>SAT 数学 750+ 学习计划</h2>
-              <p class="page-intro">
-                建议总计 30 小时。以下按每 1
-                小时拆分；如学生在套题中已稳定掌握某一模块，对应课时将替换为真实失分点复盘。
-              </p>
-              <table>
-                <thead>
-                  <tr>
-                    <th>课时</th>
-                    <th>本小时主题</th>
-                    <th>课堂训练</th>
-                    <th>当小时目标</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>01h</td>
-                    <td>SAT 框架与首套题诊断</td>
-                    <td>四大模块、Bluebook 操作、诊断题</td>
-                    <td>建立知识图谱与考试流程</td>
-                  </tr>
-                  <tr>
-                    <td>02h</td>
-                    <td>核心代数查漏</td>
-                    <td>方程、方程组、不等式</td>
-                    <td>定位代数概念缺口</td>
-                  </tr>
-                  <tr>
-                    <td>03h</td>
-                    <td>函数与图像</td>
-                    <td>函数表示、交点、表格</td>
-                    <td>熟悉函数题的建模路径</td>
-                  </tr>
-                  <tr>
-                    <td>04h</td>
-                    <td>高阶数学 I</td>
-                    <td>二次函数、多项式、零点</td>
-                    <td>提升复杂代数题处理能力</td>
-                  </tr>
-                  <tr>
-                    <td>05h</td>
-                    <td>高阶数学 II</td>
-                    <td>指数函数、非线性函数、含参题</td>
-                    <td>掌握图像验证策略</td>
-                  </tr>
-                  <tr>
-                    <td>06h</td>
-                    <td>数据分析与概率 I</td>
-                    <td>百分比、比率、单位换算</td>
-                    <td>恢复常用应用题模型</td>
-                  </tr>
-                  <tr>
-                    <td>07h</td>
-                    <td>数据分析与概率 II</td>
-                    <td>条件概率、抽样推断、统计量</td>
-                    <td>建立概率与数据题框架</td>
-                  </tr>
-                  <tr>
-                    <td>08h</td>
-                    <td>几何 I：角度与平行线</td>
-                    <td>角度关系、平行线、三角形</td>
-                    <td>恢复基础图形关系</td>
-                  </tr>
-                  <tr>
-                    <td>09h</td>
-                    <td>几何 II：全等与相似</td>
-                    <td>比例、面积比、体积比</td>
-                    <td>掌握相似模型的识别</td>
-                  </tr>
-                  <tr>
-                    <td>10h</td>
-                    <td>几何 III：特殊三角形</td>
-                    <td>30-60-90、45-45-90、勾股</td>
-                    <td>提高典型模型反应速度</td>
-                  </tr>
-                </tbody>
-              </table>
-            </article>
-
-            <article class="report-page hour-plan">
-              <div class="page-kicker">02 / 详细课程规划 · 02</div>
-              <h2>专项恢复与工具提速</h2>
-              <table>
-                <thead>
-                  <tr>
-                    <th>课时</th>
-                    <th>本小时主题</th>
-                    <th>课堂训练</th>
-                    <th>当小时目标</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>11h</td>
-                    <td>几何 IV：圆与弧</td>
-                    <td>圆心角、圆周角、切线、弧长</td>
-                    <td>恢复圆相关定理与应用</td>
-                  </tr>
-                  <tr>
-                    <td>12h</td>
-                    <td>几何 V：坐标几何</td>
-                    <td>距离、中点、斜率、圆方程</td>
-                    <td>建立坐标图形解题路径</td>
-                  </tr>
-                  <tr>
-                    <td>13h</td>
-                    <td>几何 VI：三角比</td>
-                    <td>正弦、余弦、正切、弧度</td>
-                    <td>解决三角函数基础遗忘</td>
-                  </tr>
-                  <tr>
-                    <td>14h</td>
-                    <td>几何 VII：综合题</td>
-                    <td>几何与代数、函数、比例结合</td>
-                    <td>训练跨模块信息提取</td>
-                  </tr>
-                  <tr>
-                    <td>15h</td>
-                    <td>Desmos I：基础工具</td>
-                    <td>方程、交点、表格、滑块</td>
-                    <td>建立工具使用边界</td>
-                  </tr>
-                  <tr>
-                    <td>16h</td>
-                    <td>Desmos II：提速策略</td>
-                    <td>回归、限制定义域、参数探索</td>
-                    <td>形成手算/代入/工具选择清单</td>
-                  </tr>
-                  <tr>
-                    <td>17h</td>
-                    <td>套题复盘 I：错因定位</td>
-                    <td>首套完整 Report、错题重做</td>
-                    <td>形成第一版个人错题清单</td>
-                  </tr>
-                  <tr>
-                    <td>18h</td>
-                    <td>套题复盘 I：超时题</td>
-                    <td>逐题用时、跳题、回查</td>
-                    <td>定位真实时间损耗点</td>
-                  </tr>
-                  <tr>
-                    <td>19h</td>
-                    <td>薄弱点动态补强</td>
-                    <td>根据首轮错因安排小专题</td>
-                    <td>消除重复性失分</td>
-                  </tr>
-                  <tr>
-                    <td>20h</td>
-                    <td>限时重测</td>
-                    <td>同类题限时训练与复盘</td>
-                    <td>验证专项补强效果</td>
-                  </tr>
-                </tbody>
-              </table>
-            </article>
-
-            <article class="report-page hour-plan">
-              <div class="page-kicker">02 / 详细课程规划 · 03</div>
-              <h2>高分稳定性与考前闭环</h2>
-              <table>
-                <thead>
-                  <tr>
-                    <th>课时</th>
-                    <th>本小时主题</th>
-                    <th>课堂训练</th>
-                    <th>当小时目标</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>21h</td>
-                    <td>套题复盘 II：Module 1</td>
-                    <td>准确率、用时、题型分布</td>
-                    <td>稳定基础模块完成质量</td>
-                  </tr>
-                  <tr>
-                    <td>22h</td>
-                    <td>套题复盘 II：Module 2</td>
-                    <td>难题、跳题、时间止损</td>
-                    <td>提升高难模块策略</td>
-                  </tr>
-                  <tr>
-                    <td>23h</td>
-                    <td>Module 2 Hard I</td>
-                    <td>复杂建模、含参代数</td>
-                    <td>训练 750+ 难题能力</td>
-                  </tr>
-                  <tr>
-                    <td>24h</td>
-                    <td>Module 2 Hard II</td>
-                    <td>综合几何与 Desmos 实战</td>
-                    <td>缩短复杂题计算路径</td>
-                  </tr>
-                  <tr>
-                    <td>25h</td>
-                    <td>套题复盘 III：重复错因</td>
-                    <td>追踪高频错误与超时题</td>
-                    <td>建立个人避坑清单</td>
-                  </tr>
-                  <tr>
-                    <td>26h</td>
-                    <td>高频薄弱点重测</td>
-                    <td>小专题限时重测</td>
-                    <td>确认薄弱点已闭环</td>
-                  </tr>
-                  <tr>
-                    <td>27h</td>
-                    <td>最终完整模考</td>
-                    <td>全流程限时完成</td>
-                    <td>确认稳定分数区间</td>
-                  </tr>
-                  <tr>
-                    <td>28h</td>
-                    <td>最终模考复盘</td>
-                    <td>最后错题、用时与策略</td>
-                    <td>完成个人考场策略</td>
-                  </tr>
-                  <tr>
-                    <td>29h</td>
-                    <td>考前清单整理</td>
-                    <td>错题、Desmos、公式与节奏</td>
-                    <td>形成可执行 Checklist</td>
-                  </tr>
-                  <tr>
-                    <td>30h</td>
-                    <td>考前闭环与答疑</td>
-                    <td>重点问题回顾、心态与流程</td>
-                    <td>以稳定状态进入考试</td>
-                  </tr>
-                </tbody>
-              </table>
-              <div class="plan-note">
-                <strong>动态调整原则：</strong
-                >若某模块已经稳定，不重复占用课时；所有替换均以完整套题
-                Report、错题与每题用时为依据。
-              </div>
-            </article>
-
-            <article class="report-page teacher-page delivery-only">
-              <img
-                class="report-brand-header"
-                src="assets/lumist-report-header-black.png"
-                alt="路觅教育"
-              />
-              <div class="page-kicker">04 / 任课教师</div>
-              <div id="teacher-profile-container"></div>
-            </article>
-
-            <article class="report-page sat-results-page delivery-only">
-              <img
-                id="report-high-score-image"
-                src="assets/lumist-sat-high-score-cases.jpg"
-                data-screen-src="assets/lumist-sat-high-score-cases.jpg"
-                data-print-src="assets/lumist-sat-high-score-cases-print.jpg"
-                alt="路觅 2026 SAT 学员高分案例"
-              />
-            </article>
-
-            <article class="report-page ap-subject-results-page ap-only delivery-only">
-              <img
-                src="assets/lumist-ap-subject-results.jpg"
-                alt="路觅 2026 AP 热门学科高分占比"
-                width="904"
-                height="1280"
-                decoding="async"
-              />
-            </article>
-
-            <article class="report-page company-page data-impact-page delivery-only">
-              <picture>
-                <source
-                  srcset="assets/lumist-company-introduction.webp"
-                  data-screen-src="assets/lumist-company-introduction.webp"
-                  data-print-src="assets/lumist-company-introduction-print.jpg"
-                  data-screen-type="image/webp"
-                  data-print-type="image/jpeg"
-                  type="image/webp"
-                />
-                <img
-                  src="assets/lumist-company-introduction.jpeg"
-                  data-screen-src="assets/lumist-company-introduction.jpeg"
-                  data-print-src="assets/lumist-company-introduction-print.jpg"
-                  alt="路觅教育公司介绍"
-                  width="2380"
-                  height="3368"
-                  decoding="async"
-                />
-              </picture>
-            </article>
-
-            <article class="report-page course-introduction-page delivery-only">
-              <img
-                src="assets/lumist-course-introduction.jpg"
-                data-screen-src="assets/lumist-course-introduction.jpg"
-                data-print-src="assets/lumist-course-introduction-print.jpg"
-                alt="路觅教育课程介绍"
-              />
-            </article>
-
-            <article class="report-page closing-page delivery-only">
-              <img
-                id="report-closing-image"
-                src="assets/lumist-sat-back.png"
-                alt="路觅 SAT 学员学情报告封底"
-              />
+            <article class="report-page report-services-page" id="report-services">
+              <img class="report-brand-header" src="assets/lumist-report-header-black.png" alt="路觅教育" />
+              <p class="page-kicker">配套服务</p>
+              <h2>练习、模考与学习跟进</h2>
+              <section class="report-service-card">
+                <h3>模考系统</h3>
+                <p>按科目和学习进度使用知识点练习或整套模拟。知识点梳理完成后，可根据老师的备考安排使用考前模考，检查限时作答与综合应用。</p>
+                <ul><li>查看作答结果和错题，了解哪些知识点还需要巩固。</li><li>老师可结合阶段测或模考结果调整后续训练重点。</li></ul>
+                <p class="report-service-note">适用科目、开放范围和模考安排以实际服务及本次课程方案为准。</p>
+              </section>
+              <section class="report-service-card">
+                <h3>班主任跟进</h3>
+                <ul><li><b>开课前：</b>协助确认排课与沟通方式。</li><li><b>学习中：</b>同步课程进度，协助跟进阶段反馈。</li><li><b>需要调整时：</b>协助家长与任课老师沟通后续安排。</li></ul>
+              </section>
             </article>
           </div>
 
@@ -772,9 +481,9 @@
         <nav id="workspace-stage-shortcuts" class="workspace-stage-shortcuts" aria-label="课程阶段快捷选择"></nav>
         <header class="plan-editor-header">
           <div>
-            <h2 id="course-plan-editor-title">阶段与课次</h2>
+            <h2 id="course-plan-editor-title">阶段规划</h2>
             <p>
-              选择阶段后，展开要修改的课次。
+              展开阶段可修改知识点和阶段测重点。调整课时请使用「修改生成资料」。
             </p>
           </div>
           <div class="plan-editor-summary">
@@ -782,7 +491,6 @@
             ><span><b id="editor-total-hours">0h</b> 总课时</span
             ><span><b id="editor-stage-count">0</b> 个阶段</span
             ><span><b id="editor-lesson-count">0</b> 个课次</span>
-            <button type="button" class="secondary-btn" data-editor-action="add-stage">新增阶段</button>
           </div>
         </header>
         <div class="plan-editor-layout">
@@ -830,6 +538,6 @@
         </div>
       </form>
     </dialog>
-    <script type="module" src="app.js?v=feedback-priority-1"></script>
+    <script type="module" src="app.js?v=compact-report-1"></script>
   </body>
 </html>

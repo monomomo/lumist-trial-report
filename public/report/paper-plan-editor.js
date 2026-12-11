@@ -1,13 +1,11 @@
-import { ALLOWED_DURATIONS, calculateTotalHours, createLesson, createStage, moveItem, validateCoursePlan } from './course-plan-utils.js';
+import { calculateTotalHours, moveItem } from './course-plan-utils.js';
 
 export function mountPlanEditor({ getCoursePlan, commitCoursePlan, onApply }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'paper-plan-dialog';
   dialog.setAttribute('aria-labelledby', 'paper-plan-heading');
   dialog.innerHTML = `
-    <header><div><h2 id="paper-plan-heading">调整课次结构</h2><p class="paper-plan-total"></p></div>
-      <button type="button" class="secondary-btn paper-plan-add-stage" data-add-stage>＋ 新增阶段</button>
-    </header>
+    <header><div><h2 id="paper-plan-heading">调整阶段规划</h2><p class="paper-plan-total"></p></div></header>
     <div class="paper-plan-body">
       <nav class="paper-plan-stage-list" aria-label="选择和排序阶段"></nav>
       <div class="paper-plan-scroll"></div>
@@ -21,14 +19,13 @@ export function mountPlanEditor({ getCoursePlan, commitCoursePlan, onApply }) {
   const stageList = dialog.querySelector('.paper-plan-stage-list');
   const total = dialog.querySelector('.paper-plan-total');
   const message = dialog.querySelector('.paper-plan-error');
-  let plan, original, uploaded, startingHours, expandedLessons;
+  let plan, original;
   let activeStage = 0;
 
 
   function updateTotals() {
     plan.totalHours = calculateTotalHours(plan);
-    const lessons = plan.stages.reduce((sum, stage) => sum + stage.lessons.length, 0);
-    total.textContent = `${plan.totalHours} 小时 · ${plan.stages.length} 个阶段 · ${lessons} 节课`;
+    total.textContent = `${plan.totalHours} 小时 · ${plan.stages.length} 个阶段`;
   }
 
   function input(value, label, update, multiline = false) {
@@ -74,7 +71,6 @@ export function mountPlanEditor({ getCoursePlan, commitCoursePlan, onApply }) {
 
   let drag = null;
 
-  // Gaps between stage rows are valid drop targets too.
   function closestStage(x, y) {
     const bounds = stageList.getBoundingClientRect();
     if (x < bounds.left - 16 || x > bounds.right + 16 || y < bounds.top - 16 || y > bounds.bottom + 16) return null;
@@ -220,7 +216,6 @@ export function mountPlanEditor({ getCoursePlan, commitCoursePlan, onApply }) {
     }
     const stageIndex = activeStage;
     const stage = plan.stages[stageIndex];
-    let lessonNumber = plan.stages.slice(0, stageIndex).reduce((number, entry) => number + entry.lessons.length, 0);
     const group = document.createElement('section');
     group.dataset.planStage = stageIndex;
     const title = document.createElement('header');
@@ -233,150 +228,54 @@ export function mountPlanEditor({ getCoursePlan, commitCoursePlan, onApply }) {
     stageName.addEventListener('input', () => {
       stageList.querySelector('[aria-current] .paper-stage-choice-label').textContent = stageName.value || `阶段 ${stageIndex + 1}`;
     });
-    title.append(badge, stageName);
-    title.append(action('删除阶段', `删除阶段 ${stageIndex + 1}`, () => {
-      if (!window.confirm(`删除「${stage.title}」及其中 ${stage.lessons.length} 节课？`)) return;
-      plan.stages.splice(stageIndex, 1);
-      refresh(`[data-plan-stage="${Math.min(stageIndex, plan.stages.length - 1)}"] [data-stage-name]`);
-    }, plan.stages.length === 1));
+    const hours = document.createElement('strong');
+    hours.textContent = `${calculateTotalHours({ stages: [stage] })} 小时`;
+    title.append(badge, stageName, hours);
     group.append(title);
-    const columns = document.createElement('div');
-    columns.className = 'paper-plan-columns';
-    columns.setAttribute('aria-hidden', 'true');
-    columns.innerHTML = '<span>课次</span><span>课题</span><span>时长</span><span>操作</span>';
-    group.append(columns);
-
-    for (const [index, lesson] of stage.lessons.entries()) {
-      lessonNumber += 1;
-      const number = lessonNumber;
-      const row = document.createElement('div');
-      row.className = 'paper-plan-row';
-      row.dataset.lessonRow = index;
-      const order = document.createElement('span');
-      order.textContent = `第 ${number} 课`;
-      const theme = input(lesson.theme, `第 ${number} 课主题`, (value) => { lesson.theme = value; });
-      theme.dataset.lessonTheme = '';
-      theme.placeholder = '填写课题';
-      theme.maxLength = 120;
-      const duration = document.createElement('select');
-      duration.setAttribute('aria-label', `第 ${number} 课时长`);
-      for (const hours of ALLOWED_DURATIONS) duration.add(new Option(`${hours} 小时`, String(hours)));
-      duration.value = String(lesson.duration);
-      duration.addEventListener('change', () => {
-        lesson.duration = Number(duration.value);
-        updateTotals();
-      });
-      const actions = document.createElement('div');
-      actions.className = 'paper-plan-lesson-actions';
-      const arrows = document.createElement('div');
-      arrows.className = 'paper-plan-arrows';
-      const focusRow = (next) => `[data-plan-stage="${stageIndex}"] [data-lesson-row="${next}"] [data-lesson-theme]`;
-      for (const [offset, label] of [[-1, '上移'], [1, '下移']]) {
-        const next = index + offset;
-        arrows.append(action(offset < 0 ? '↑' : '↓', `${label}第 ${number} 课`, () => {
-          stage.lessons = moveItem(stage.lessons, index, next);
-          refresh(focusRow(next));
-        }, next < 0 || next >= stage.lessons.length));
-      }
-      actions.append(arrows);
-      const detailToggle = action(expandedLessons.has(lesson) ? '收起' : '详情', `第 ${number} 课详情`, () => {
-        if (expandedLessons.has(lesson)) expandedLessons.delete(lesson);
-        else expandedLessons.add(lesson);
-        refresh(`[data-lesson-row="${index}"] [data-lesson-details]`);
-      });
-      detailToggle.dataset.lessonDetails = '';
-      detailToggle.setAttribute('aria-expanded', String(expandedLessons.has(lesson)));
-      actions.append(detailToggle);
-      actions.append(action('复制', `复制第 ${number} 课`, () => {
-          const copy = structuredClone(lesson);
-          delete copy.id;
-          stage.lessons.splice(index + 1, 0, copy);
-          if (expandedLessons.has(lesson)) expandedLessons.add(copy);
-          refresh(focusRow(index + 1));
-        }));
-      actions.append(action('删除', `删除第 ${number} 课`, () => {
-          stage.lessons.splice(index, 1);
-          refresh(focusRow(Math.min(index, stage.lessons.length - 1)));
-        }, stage.lessons.length === 1));
-      const destination = document.createElement('select');
-      destination.setAttribute('aria-label', `移动第 ${number} 课到其他阶段`);
-      destination.add(new Option('移至阶段', ''));
-      destination.options[0].disabled = true;
-      destination.disabled = plan.stages.length < 2 || stage.lessons.length < 2;
-      for (const [target, entry] of plan.stages.entries()) {
-        if (entry !== stage) destination.add(new Option(`${target + 1}. ${entry.title || '未命名阶段'}`, String(target)));
-      }
-      destination.addEventListener('change', () => {
-        if (!destination.value || destination.disabled) return;
-        const target = Number(destination.value);
-        stage.lessons.splice(index, 1);
-        const newLength = plan.stages[target].lessons.push(lesson);
-        activeStage = target;
-        refresh(`[data-plan-stage="${target}"] [data-lesson-row="${newLength - 1}"] [data-lesson-theme]`);
-      });
-      actions.append(destination);
-      row.append(order, theme, duration, actions);
-      if (expandedLessons.has(lesson)) {
-        const fields = document.createElement('div');
-        fields.className = 'paper-plan-new-fields';
-        for (const [key, label] of [['content', '课堂内容'], ['goal', '当课目标'], ['difficulty', '重难点']]) {
-          const control = input(lesson[key], `第 ${number} 课${label}`, (value) => { lesson[key] = value; }, true);
-          control.placeholder = label;
-          control.maxLength = key === 'content' ? 4000 : 180;
-          const field = document.createElement('label');
-          const caption = document.createElement('span');
-          caption.textContent = label;
-          field.append(caption, control);
-          fields.append(field);
-        }
-        row.append(fields);
-      }
-      group.append(row);
+    const fields = document.createElement('div');
+    fields.className = 'paper-plan-new-fields paper-stage-edit-fields';
+    function addField(value, label, limit, update) {
+      const control = input(value, label, update, true);
+      control.maxLength = limit;
+      const field = document.createElement('label');
+      const caption = document.createElement('span');
+      caption.textContent = label;
+      field.append(caption, control);
+      fields.append(field);
     }
-    group.append(action('+ 新增一课', `阶段 ${stageIndex + 1} 新增一课`, () => {
-      const lesson = createLesson();
-      expandedLessons.add(lesson);
-      stage.lessons.push(lesson);
-      refresh(`[data-plan-stage="${stageIndex}"] [data-lesson-row="${stage.lessons.length - 1}"] [data-lesson-theme]`);
-    }));
+    addField(stage.description, '阶段重点', 160, value => { stage.description = value; });
+    if (stage.assessment) {
+      addField(stage.assessment.task, '阶段测重点', 120, value => { stage.assessment.task = value; });
+    }
+    group.append(fields);
     list.append(group);
   }
 
-  dialog.querySelector('[data-add-stage]').addEventListener('click', () => {
-    const stage = createStage();
-    expandedLessons.add(stage.lessons[0]);
-    plan.stages.push(stage);
-    activeStage = plan.stages.length - 1;
-    refresh(`[data-plan-stage="${plan.stages.length - 1}"] [data-stage-name]`);
-  });
   const restore = dialog.querySelector('[data-restore-plan]');
   restore.addEventListener('click', () => {
     if (!window.confirm('用原始规划替换这张清单里的内容？')) return;
     plan = structuredClone(original);
-    expandedLessons = new WeakSet();
     refresh();
   });
   dialog.querySelector('[data-cancel-plan]').addEventListener('click', () => dialog.close());
   dialog.querySelector('[data-apply-plan]').addEventListener('click', () => {
-    const checks = validateCoursePlan(plan, { allowSparseLessons: uploaded });
-    if (!checks.valid) {
-      message.textContent = checks.errors[0].message;
+    const invalidStage = plan.stages.findIndex(stage => !stage.title.trim() || (stage.assessment && !String(stage.assessment.task || '').trim()));
+    if (invalidStage !== -1) {
+      activeStage = invalidStage;
+      render();
+      message.textContent = !plan.stages[invalidStage].title.trim() ? '请填写阶段名称。' : '请填写阶段测重点。';
       message.hidden = false;
       return;
     }
-    if (checks.warnings.length && !window.confirm(`${checks.warnings[0].message}。仍要应用吗？`)) return;
-    if (plan.totalHours !== startingHours && !window.confirm(`总课时将从 ${startingHours} 小时改为 ${plan.totalHours} 小时。确认应用？`)) return;
     commitCoursePlan(plan);
     dialog.close();
     onApply();
   });
 
   return (stageIndex = 0) => {
-    ({ plan, original, uploaded } = getCoursePlan());
+    ({ plan, original } = getCoursePlan());
     activeStage = stageIndex;
     restore.hidden = !original;
-    startingHours = calculateTotalHours(plan);
-    expandedLessons = new WeakSet();
     render();
     dialog.showModal();
     list.scrollTop = 0;

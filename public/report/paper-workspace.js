@@ -1,4 +1,4 @@
-import { mountPlanEditor } from './paper-plan-editor.js?v=10';
+import { mountPlanEditor } from './paper-plan-editor.js?v=compact-report-1';
 import { SUMMARY_FIELD_RULES } from './summary-editor-utils.js';
 
 export function mountPaperWorkspace({
@@ -118,12 +118,24 @@ export function mountPaperWorkspace({
     }, 0);
   }
 
+  let jumpSequence = 0;
+  let jumpInProgress = false;
   function jump(target) {
     if (!target) return;
+    const sequence = ++jumpSequence;
+    jumpInProgress = true;
     requestAnimationFrame(() => {
+      if (sequence !== jumpSequence) return;
       const view = target.closest('.view');
+      if (!view) {
+        jumpInProgress = false;
+        return;
+      }
       const top = scrollY + target.getBoundingClientRect().top - stickyOffset(view) - 14;
       window.scrollTo({ top: Math.max(0, top), behavior: 'instant' });
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (sequence === jumpSequence) jumpInProgress = false;
+      }));
     });
   }
 
@@ -221,7 +233,8 @@ export function mountPaperWorkspace({
   const reportNav = workspace(reportView, reportBody, [
     ['summary', '试听总结', () => sourceSnapshot ? jump(summary) : goToChapter('.summary-page')],
     ['plan', '课程规划', () => sourceSnapshot ? jump(plan) : goToChapter('.reference-plan-page')],
-    ['cover', '封面与附页', () => goToChapter('.cover-page')],
+    ['cover', '报告目录', () => goToChapter('.report-contents-page')],
+    ['services', '配套服务', () => goToChapter('.report-services-page')],
     ['quality', '质量检查', () => {
       const quality = $('#report-quality-notice');
       quality.querySelector('details').open = true;
@@ -250,7 +263,7 @@ export function mountPaperWorkspace({
 
   function jumpToStage(stageIndex) {
     if (currentMode() === 'other') setMode('layout');
-    const section = documentPages.querySelector(`.plan-stage-group[data-stage-index="${stageIndex}"]`);
+    const section = documentPages.querySelector(`.compact-plan-stage[data-stage-index="${stageIndex}"]`);
     if (section) {
       selectedCourseStage = Number(stageIndex);
       markCurrentCourseStage();
@@ -273,16 +286,16 @@ export function mountPaperWorkspace({
     const destination = document.getElementById(link.hash.slice(1));
     if (!destination) return;
     event.preventDefault();
-    const stage = destination.querySelector('.plan-stage-group') || destination.closest('.plan-stage-group');
+    const stage = destination.querySelector('.compact-plan-stage') || destination.closest('.compact-plan-stage');
     if (stage) {
       selectedCourseStage = Number(stage.dataset.stageIndex);
       markCurrentCourseStage();
     }
-    reportNav.highlight(destination.matches('.summary-page') ? 'summary' : 'plan');
+    reportNav.highlight(destination.matches('.summary-page') ? 'summary' : destination.matches('.report-services-page') ? 'services' : 'plan');
     jump(stage && destination.matches('.report-page') ? stage : destination);
   });
   const openPlan = mountPlanEditor({ getCoursePlan, commitCoursePlan, onApply: () => reportNav.activate('plan') });
-  const planTools = button('调整课次结构', () => openPlan(selectedCourseStage), 'secondary-btn paper-course-edit');
+  const planTools = button('调整阶段规划', () => openPlan(selectedCourseStage), 'secondary-btn paper-course-edit');
   courseActions.append(planTools);
   const regenerate = $('#regenerate-report');
   regenerate.addEventListener('click', async () => {
@@ -327,7 +340,7 @@ export function mountPaperWorkspace({
 
   function updateStageChoices() {
     const labels = new Map();
-    for (const stage of documentPages.querySelectorAll('.plan-stage-group[data-stage-index]')) {
+    for (const stage of documentPages.querySelectorAll('.compact-plan-stage[data-stage-index]')) {
       const index = stage.dataset.stageIndex;
       if (!labels.has(index)) labels.set(index, stage.dataset.stageName);
     }
@@ -449,6 +462,7 @@ export function mountPaperWorkspace({
     if (scrollFrame) return;
     scrollFrame = requestAnimationFrame(() => {
       scrollFrame = 0;
+      if (jumpInProgress) return;
       const draftView = $('#new-view');
       const inDraft = draftView.classList.contains('active');
       const view = inDraft ? draftView : reportView;
@@ -459,7 +473,7 @@ export function mountPaperWorkspace({
       const candidates = inDraft || sourceSnapshot
         ? [[summary, 'summary'], [plan, 'plan']]
         : [...documentPages.querySelectorAll('.report-page')].map((page) => [
-          page, page.matches('.summary-page') ? 'summary' : page.matches('.reference-plan-page') ? 'plan' : 'cover',
+          page, page.matches('.summary-page') ? 'summary' : page.matches('.reference-plan-page') ? 'plan' : page.matches('.report-services-page') ? 'services' : 'cover',
         ]);
       const quality = $('#report-quality-notice');
       const qualityBounds = quality.getBoundingClientRect();

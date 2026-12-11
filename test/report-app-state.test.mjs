@@ -44,9 +44,9 @@ test('course plan pagination reserves print safety space', async () => {
   assert.match(source, /REPORT_PAGE_HEIGHT_MM = 296/);
   assert.match(source, /PLAN_PAGE_VERTICAL_PADDING = 84/);
   assert.match(source, /PLAN_PAGE_SAFETY_MARGIN = 32/);
-  assert.match(source, /getBody\(page\)\.scrollHeight > PLAN_PAGE_AVAILABLE_HEIGHT/);
+  assert.match(source, /scrollHeight > PLAN_PAGE_AVAILABLE_HEIGHT/);
   assert.equal(source.includes('page.clientHeight'), false);
-  assert.match(source, /makeDetailPage\(true\)/);
+  assert.match(source, /page = makePage\(\)/);
   assert.match(styles, /\.plan-measurement-host \.plan-page-body \{ overflow:hidden; \}/);
   assert.equal(styles.includes('.plan-measurement-host .plan-page-body { height:100%'), false);
   assert.match(styles, /contain:layout paint; break-inside:avoid-page;/);
@@ -54,11 +54,14 @@ test('course plan pagination reserves print safety space', async () => {
   assert.match(styles, /\.report-page \{ width:min\(100%,210mm\); aspect-ratio:210 \/ 296;/);
 });
 
-test('course plan report labels sequence numbers as lesson occurrences instead of teaching hours', async () => {
-  const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
-  assert.match(appSource, /本页第 \$\{range\(start, end\)\} 课/);
-  assert.match(appSource, /第 \$\{number\(lessonNumber\)\} 课/);
-  assert.doesNotMatch(appSource, /<th>课时<\/th><th>时长<\/th>/);
+test('parent course plan renders stage hours and optional assessment, not lessons', async () => {
+  const source = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
+  const renderer = source.slice(source.indexOf('function renderCoursePlan('), source.indexOf('function renderCoursePlan(') + 6100);
+  assert.match(renderer, /compact-plan-stage/);
+  assert.match(renderer, /calculateTotalHours/);
+  assert.match(renderer, /阶段测/);
+  assert.match(renderer, /includesMock && !mock/);
+  assert.doesNotMatch(renderer, /plan-lesson-row/);
 });
 
 test('summary page compacts and splits by measured A4 content height', async () => {
@@ -73,7 +76,7 @@ test('summary page compacts and splits by measured A4 content height', async () 
   assert.match(source, /summary-page-condensed/);
   assert.match(source, /summary-continuation-page/);
   assert.match(source, /scrollHeight <= PLAN_PAGE_AVAILABLE_HEIGHT/);
-  assert.match(source, /2 \+ summaryPageCount \+ overviewPages\.length/);
+  assert.match(source, /pageNumber\(item\.dataset\.contentsPage\)/);
   assert.match(styles, /\.summary-measurement-host/);
 });
 
@@ -103,78 +106,23 @@ test('student trial summary can be edited and persisted with the report', async 
   assert.match(styles, /#edit-summary \{ display:none !important; \}/);
 });
 
-test('image-based report cover does not keep the legacy decorative ring', async () => {
-  const styles = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
-  assert.match(styles, /\.cover-page::after \{ display:none; \}/);
-  assert.equal(styles.includes('border:80px solid rgba(255,215,46,.85)'), false);
-});
-
 test('report headers keep one size and page position across content density modes', async () => {
   const styles = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
   assert.match(styles, /\.report-brand-header \{[^}]*width:285px;[^}]*height:69px;[^}]*margin:0 0 18px;/);
   assert.match(styles, /\.summary-page \{ padding:42px 53px 38px; \}/);
-  assert.match(styles, /\.teacher-page \{[^}]*padding:42px 53px 38px;/);
   assert.match(styles, /\.reference-plan-page \{ padding:42px 53px 38px;/);
   assert.equal(styles.includes('report-brand-header { width:250px'), false);
   assert.equal(styles.includes('report-brand-header { width:225px'), false);
 });
 
-test('high-score case page switches between SAT and AP full-page materials', async () => {
-  const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
-  const htmlSource = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
-  const styles = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
-  assert.match(htmlSource, /id="report-high-score-image"/);
-  assert.match(htmlSource, /lumist-sat-high-score-cases\.jpg/);
-  assert.match(appSource, /lumist-\$\{track\}-high-score-cases\.jpg/);
-  assert.match(appSource, /路觅 2026 \$\{trackLabel\} 学员高分案例/);
-  assert.match(styles, /\.sat-results-page \{ padding:0 !important;/);
-  assert.match(styles, /\.sat-results-page > img \{[^}]*width:100%;[^}]*height:100%;[^}]*object-fit:cover;/);
-});
-
-test('AP slogan stays off the closing page', async () => {
-  const styles = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
-  assert.match(styles, /\.report-document\.ap-report \.closing-page::before \{ display:none; \}/);
-});
-
-test('AP subject results use the high-resolution optimized asset', async () => {
+test('the compact PDF contains a table of contents and services, without promotional appendices', async () => {
   const html = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
-  assert.match(html, /assets\/lumist-ap-subject-results\.jpg/);
-  assert.doesNotMatch(html, /assets\/lumist-ap-subject-results\.png/);
-});
-
-test('course introduction appears after company introduction as a full-page material', async () => {
-  const htmlSource = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
-  const styles = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
-  const coursePageIndex = htmlSource.indexOf('course-introduction-page');
-  const companyPageIndex = htmlSource.indexOf('company-page data-impact-page');
-  assert.notEqual(coursePageIndex, -1);
-  assert.notEqual(companyPageIndex, -1);
-  assert.ok(companyPageIndex < coursePageIndex);
-  assert.match(htmlSource, /lumist-course-introduction\.jpg/);
-  assert.match(styles, /\.course-introduction-page \{ padding:0 !important;/);
-  assert.match(styles, /\.course-introduction-page > img \{[^}]*width:100%;[^}]*height:100%;[^}]*object-fit:cover;/);
-});
-
-test('company introduction uses an optimized image with a JPEG fallback', async () => {
-  const htmlSource = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
-  assert.match(htmlSource, /lumist-company-introduction\.webp/);
-  assert.match(htmlSource, /lumist-company-introduction\.jpeg/);
-  assert.match(htmlSource, /width="2380"[\s\S]*height="3368"/);
-});
-
-test('teacher workspace hides delivery packaging until preview or print', async () => {
-  const htmlSource = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
-  const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
-  const stylesSource = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
-  assert.match(htmlSource, /id="preview-report">预览家长版/);
-  assert.match(htmlSource, /id="parent-report" class="report-document teacher-workspace-mode"/);
-  assert.match(htmlSource, /cover-page delivery-only/);
-  assert.match(htmlSource, /company-page data-impact-page delivery-only/);
-  assert.match(appSource, /function setReportDisplayMode\(mode\b/);
-  assert.match(appSource, /setReportDisplayMode\('preview'\)/);
-  assert.match(appSource, /setReportDisplayMode\(previousMode\b/);
-  assert.match(stylesSource, /\.report-document\.teacher-workspace-mode \.delivery-only \{ display:none; \}/);
-  assert.match(stylesSource, /\.report-page\.delivery-only \{ display:block !important; \}/);
+  for (const id of ['report-trial-summary', 'report-plan-overview', 'report-services']) {
+    assert.ok(html.includes('data-contents-page="' + id + '"'));
+  }
+  assert.match(html, /模考系统/);
+  assert.match(html, /班主任跟进/);
+  assert.doesNotMatch(html, /teacher-page|company-page|closing-page|report-high-score-image/);
 });
 
 test('new report form starts with empty teacher inputs', async () => {
