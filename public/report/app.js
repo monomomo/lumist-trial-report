@@ -1,5 +1,5 @@
-import { mountPaperWorkspace } from './paper-workspace.js?v=compact-report-1';
-import { cloneCoursePlan, calculateTotalHours, validateCoursePlan, moveItem } from './course-plan-utils.js';
+import { mountPaperWorkspace } from './paper-workspace.js?v=phase-plan-1';
+import { cloneCoursePlan, calculateTotalHours, validateCoursePlan, moveItem } from './course-plan-utils.js?v=phase-plan-1';
 import { SUBJECT_CODES, SUBJECT_CATALOG, resolveSubject, validateSubjectScores } from './catalog.js';
 import { createSubjectViewModel, normalizeTeacherProfile, buildFallbackReport, resolveTargetScore } from './report-domain.js';
 import { stageUnitLabel } from './stage-unit-label.js';
@@ -8,9 +8,9 @@ import { SUMMARY_FIELD_RULES, cloneReportSummary, validateReportSummary } from '
 import { buildGenerationChecklist, buildReportQualityChecks, humanizeReportWarning } from './report-quality-utils.js';
 import { PLANNING_SCENARIOS, MAX_PLANNING_FOCUS_AREAS, getPlanningScenarioSample, getPlanningFocusOptions, normalizePlanningFocusAreas, resolvePlanningScenario, getLessonCountRange } from './planning-context.js';
 import { detectInputConflicts } from './input-conflict-utils.js';
-import { FORM_DRAFT_TTL_MS, GENERATION_CHECKPOINT_TTL_MS, createExpiringRecord, readFreshRecord, createGenerationFingerprint, normalizeGeneratedStages, getPendingStageIndexes, countCompletedStages, isUsableCheckpointOutline } from './generation-recovery.js';
+import { FORM_DRAFT_TTL_MS, GENERATION_CHECKPOINT_TTL_MS, createExpiringRecord, readFreshRecord, createGenerationFingerprint } from './generation-recovery.js';
 import { SAT_MATH_AREA_CONFIG, createEmptySatMathHours, sumSatMathHours, validateSatEnglishAssessment, validateSatMathHours } from './sat-context.js';
-import { normalizeGenerationInput, getGenerationAction, sameCoursePlan } from './generation-policy.js';
+import { normalizeGenerationInput, getGenerationAction, sameCoursePlan } from './generation-policy.js?v=phase-plan-1';
 import { requestReportJson, requestFailureMetadata } from './request-utils.js';
 import { getWorkflowError } from './workflow-errors.js';
 import { waitForPrintImage } from './export-utils.js';
@@ -319,7 +319,23 @@ function chooseSubject(code) {
 }
 
 function applyReportBrandAssets(subjectCode) {
-  $('#parent-report').classList.toggle('ap-report', subjectCode.startsWith('ap_'));
+  const isAp = subjectCode.startsWith('ap_');
+  const track = isAp ? 'ap' : 'sat';
+  const trackLabel = isAp ? 'AP' : 'SAT';
+  $('#parent-report').classList.toggle('ap-report', isAp);
+  const cover = $('#report-cover-image');
+  cover.dataset.screenSrc = `assets/lumist-${track}-cover.png`;
+  cover.dataset.printSrc = `assets/lumist-${track}-cover-print.jpg`;
+  cover.src = cover.dataset.screenSrc;
+  cover.alt = `路觅 ${trackLabel} 学员学情报告封面`;
+  const highScore = $('#report-high-score-image');
+  highScore.dataset.screenSrc = `assets/lumist-${track}-high-score-cases.jpg`;
+  highScore.dataset.printSrc = `assets/lumist-${track}-high-score-cases-print.jpg`;
+  highScore.src = highScore.dataset.screenSrc;
+  highScore.alt = `路觅 2026 ${trackLabel} 学员高分案例`;
+  const closing = $('#report-closing-image');
+  closing.src = `assets/lumist-${track}-back.png`;
+  closing.alt = `路觅 ${trackLabel} 学员学情报告封底`;
 }
 
 function configureExamDateField(subjectCode) {
@@ -539,14 +555,21 @@ function describeStage(stage) {
   const objective = stage.assessment?.objective?.trim() || stage.description?.trim();
   const logistics = /(?:\d+|[一二三四五六七八九十]+)\s*(?:分钟|小时|道|小题|%|％)|逐题/;
   const task = focus && !logistics.test(focus) ? focus : stage.assessment && objective ? objective : '';
-  const topics = stage.description?.trim() || stage.assessment?.objective?.trim() || '';
+  const topics = stage.parentDescription?.trim() || stage.description?.trim() || '';
   const includesMock = mock || isMockTraining(stage.title) || stage.lessons.some(lesson => isMockTraining(lesson.theme));
-  return { mock, task, topics, includesMock };
+  return typeof stage.trainingKind === 'string'
+    ? { mock: stage.trainingKind === 'mock', task, topics, includesMock: stage.trainingKind === 'mock' }
+    : { mock, task, topics, includesMock };
+}
+
+function getVisibleReportPages(report) {
+  const isAp = report.classList.contains('ap-report');
+  return [...report.querySelectorAll(':scope > .report-page')].filter(sheet => isAp || !sheet.classList.contains('ap-only'));
 }
 
 function renderCoursePlan(coursePlan) {
   const report = $('#parent-report');
-  const services = $('#report-services');
+  const promotion = $('#report-promotion');
   const measurement = document.createElement('div');
   measurement.className = 'plan-measurement-host';
   document.body.append(measurement);
@@ -570,7 +593,7 @@ function renderCoursePlan(coursePlan) {
     page.innerHTML = `<div class="plan-page-body">
       <img class="report-brand-header" src="assets/lumist-report-header-black.png" alt="路觅教育">
       <p class="page-kicker">课程规划</p>
-      <div class="plan-page-heading"><h2>课时花在哪里${continuation ? '（续）' : ''}</h2>
+      <div class="plan-page-heading"><h2>阶段安排与课时分配${continuation ? '（续）' : ''}</h2>
       <div class="plan-total-hours"><b>${totalHours} 小时</b><span>${stages.length} 个阶段</span></div></div>
       <div class="compact-plan-legend"><span class="plan-tag plan-tag-knowledge">知识点</span><span class="plan-tag plan-tag-assessment">阶段测</span>${hasMock ? '<span class="plan-tag plan-tag-mock">模考</span>' : ''}</div>
       <div class="compact-plan-items"></div>
@@ -606,6 +629,7 @@ function renderCoursePlan(coursePlan) {
         }
       }
       const { mock, task, topics, includesMock } = describeStage(stage);
+      const objective = stage.assessment?.objective?.trim();
       const hours = calculateTotalHours({ stages: [stage] });
       const unitLabel = stageUnitLabel(currentSubjectCode, stage, modules);
       const item = document.createElement('section');
@@ -618,6 +642,7 @@ function renderCoursePlan(coursePlan) {
           <span data-layout-path="plan.${index}.title">${escapeHtml(stage.title)}</span></h3>
           ${unitLabel ? `<p class="compact-stage-units">${escapeHtml(unitLabel)}</p>` : ''}
           ${topics && topics !== task ? `<p class="compact-stage-topics">${escapeHtml(topics)}</p>` : ''}
+          ${objective && objective !== topics && objective !== task ? `<p><b>阶段目标：</b>${escapeHtml(objective)}</p>` : ''}
           ${stage.assessment?.examWeight ? `<p class="compact-stage-units">考试内容占比：${escapeHtml(stage.assessment.examWeight)}</p>` : ''}
           ${task ? `<p class="compact-stage-assessment"><span class="plan-tag plan-tag-assessment">阶段测</span><span${task === stage.assessment?.task ? ` data-layout-path="plan.${index}.assessment.task"` : ''}>${escapeHtml(task)}</span></p>` : ''}
           ${includesMock && !mock ? '<p class="compact-stage-assessment"><span class="plan-tag plan-tag-mock">模考</span><span>本阶段含模考或模考复盘</span></p>' : ''}
@@ -626,18 +651,19 @@ function renderCoursePlan(coursePlan) {
     }
     for (const exam of exams.filter(exam => !placed.has(exam))) appendExam(exam);
     report.querySelectorAll('.reference-plan-page').forEach(oldPage => oldPage.remove());
-    services.before(...pages);
+    promotion.before(...pages);
   } finally {
     measurement.remove();
   }
 
   layoutSummaryPages();
-  const visiblePages = [...report.querySelectorAll(':scope > .report-page')];
+  const visiblePages = getVisibleReportPages(report);
   const pageNumber = id => visiblePages.findIndex(item => item.id === id) + 1;
   report.querySelectorAll('[data-contents-page]').forEach(item => {
     item.textContent = String(pageNumber(item.dataset.contentsPage)).padStart(2, '0');
   });
   for (const [index, sheet] of visiblePages.entries()) {
+    if (sheet.matches('.cover-page, .report-promotion-page')) continue;
     let footer = sheet.querySelector('.report-page-number');
     if (!footer) {
       footer = document.createElement('footer');
@@ -1346,24 +1372,26 @@ function applySavedFormData(data) {
   return true;
 }
 
+function isUsablePhasePlan(result, commonPayload) {
+  const plan = result?.coursePlan;
+  if (!result?.summary || !Array.isArray(plan?.stages) || !plan.stages.length) return false;
+  if (plan.stages.some(stage => !Array.isArray(stage.lessons) || !stage.lessons.length)) return false;
+  return plan.totalHours === Number(commonPayload.totalHours) && calculateTotalHours(plan) === plan.totalHours
+    && plan.stages.reduce((total, stage) => total + stage.lessons.length, 0) === Number(commonPayload.lessonCount);
+}
+
 function loadGenerationCheckpoint(commonPayload) {
   const record = readRecoveryRecord(GENERATION_CHECKPOINT_STORAGE_KEY);
   const checkpoint = record?.payload;
   if (!checkpoint || checkpoint.fingerprint !== createGenerationFingerprint(commonPayload)) return null;
-  if (!isUsableCheckpointOutline(checkpoint.outlineResult)) return null;
-  const stages = checkpoint.outlineResult?.outline?.stages;
-  return {
-    ...checkpoint,
-    generatedStages: normalizeGeneratedStages(checkpoint.generatedStages, stages.length, stages),
-  };
+  return isUsablePhasePlan(checkpoint.phaseResult, commonPayload) ? checkpoint : null;
 }
 
-function saveGenerationCheckpoint(commonPayload, outlineResult, generatedStages) {
+function saveGenerationCheckpoint(commonPayload, phaseResult) {
   writeRecoveryRecord(GENERATION_CHECKPOINT_STORAGE_KEY, {
     fingerprint: createGenerationFingerprint(commonPayload),
     commonPayload,
-    outlineResult,
-    generatedStages,
+    phaseResult,
   }, GENERATION_CHECKPOINT_TTL_MS);
 }
 
@@ -1385,9 +1413,7 @@ function restoreGenerationRecovery() {
   const commonPayload = { ...collectFormData(), subjectCode: currentSubjectCode };
   const checkpoint = loadGenerationCheckpoint(commonPayload);
   if (checkpoint) {
-    const completed = countCompletedStages(checkpoint.generatedStages);
-    const total = checkpoint.outlineResult.outline.stages.length;
-    $('#generation-notice').innerHTML = `<strong>已恢复生成记录：</strong>此前完成 ${completed}/${total} 个阶段。确认信息后再次生成，系统会继续缺失阶段。`;
+    $('#generation-notice').innerHTML = '<strong>已恢复阶段规划：</strong>确认信息后继续，系统会沿用已生成的阶段规划。';
   } else {
     $('#generation-notice').innerHTML = '<strong>已恢复草稿：</strong>请确认信息后继续生成。草稿会在成功生成后自动清除。';
   }
@@ -2094,6 +2120,7 @@ async function generateAiReport({ source, formData, subjectCode, preserveCourseP
     const result = await requestGeneratedJson('/api/generate-report', {
       ...formData,
       subjectCode,
+      planningSource: 'upload',
     });
     return result.report;
   }
@@ -2102,119 +2129,24 @@ async function generateAiReport({ source, formData, subjectCode, preserveCourseP
     ...formData,
     subjectCode,
   };
-  let checkpoint = loadGenerationCheckpoint(commonPayload);
-  let outlineResult = checkpoint?.outlineResult;
-  if (!outlineResult) {
-    clearRecoveryRecord(GENERATION_CHECKPOINT_STORAGE_KEY);
-    outlineResult = await retryGenerationStep(
-      () => requestGeneratedJson('/api/generate-report-batch', { ...commonPayload, operation: 'outline' }),
+  let result = loadGenerationCheckpoint(commonPayload)?.phaseResult;
+  if (!result) {
+    result = await retryGenerationStep(
+      () => requestGeneratedJson('/api/generate-report-batch', { ...commonPayload, operation: 'plan' }),
       2,
-      (attempt, attempts) => {
-        showGenerationProgress('正在制定课程大纲', attempt === 1 ? '根据试听反馈和课时安排划分课程阶段。' : `正在重试（${attempt}/${attempts}）。`);
-      },
+      (attempt, attempts) => showGenerationProgress('正在制定阶段规划', attempt === 1
+        ? '根据试听反馈与课时安排，整理阶段重点和阶段测。'
+        : `正在重试（${attempt}/${attempts}）。`),
     );
-    checkpoint = null;
+    if (!isUsablePhasePlan(result, commonPayload)) throw new Error('STAGE_LESSON_COUNT_MISMATCH');
+    saveGenerationCheckpoint(commonPayload, result);
   }
-  const outline = outlineResult.outline;
-  const stages = outline.stages;
-  const generatedStages = checkpoint
-    ? normalizeGeneratedStages(checkpoint.generatedStages, stages.length, stages)
-    : new Array(stages.length);
-  let completedStages = countCompletedStages(generatedStages);
-  const pendingStageIndexes = getPendingStageIndexes(generatedStages);
-  let stageCursor = 0;
-  const activeStageAttempts = new Map();
-  saveGenerationCheckpoint(commonPayload, outlineResult, generatedStages);
-  const updateProgress = () => {
-    const activeText = [...activeStageAttempts.entries()]
-      .map(([stageIndex, attempt]) => `第 ${stageIndex + 1} 阶段${attempt > 1 ? `（第 ${attempt}/3 次尝试）` : ''}`)
-      .join('、');
-    const status = activeText ? `正在处理${activeText}。` : '';
-    showGenerationProgress('正在生成课次', `已完成 ${completedStages}/${stages.length} 个阶段。${status}`, completedStages, stages.length);
-  };
-  updateProgress();
-  const worker = async () => {
-    while (stageCursor < pendingStageIndexes.length) {
-      const stageIndex = pendingStageIndexes[stageCursor];
-      stageCursor += 1;
-      const stage = stages[stageIndex];
-      let stageResult;
-      try {
-        stageResult = await retryGenerationStep(
-          () => requestGeneratedJson('/api/generate-report-batch', {
-            ...commonPayload,
-            operation: 'stage',
-            stage: {
-              title: stage.title,
-              description: stage.description,
-              lessonCount: stage.lessonCount,
-              unitCodes: stage.unitCodes || [],
-              ...(stage.assessment ? { assessment: stage.assessment } : {}),
-            },
-            stageIndex,
-            stageCount: stages.length,
-            startLessonNumber: stage.startLessonNumber,
-            durations: stage.durations,
-            previousStageTitle: stages[stageIndex - 1]?.title || '',
-            nextStageTitle: stages[stageIndex + 1]?.title || '',
-          }),
-          3,
-          (attempt) => {
-            activeStageAttempts.set(stageIndex, attempt);
-            updateProgress();
-          },
-        );
-      } catch (error) {
-        activeStageAttempts.delete(stageIndex);
-        updateProgress();
-        throw error;
-      }
-      generatedStages[stageIndex] = {
-        title: stage.title,
-        description: stage.description,
-        ...(stage.assessment ? { assessment: stage.assessment } : {}),
-        lessons: stageResult.lessons,
-      };
-      activeStageAttempts.delete(stageIndex);
-      completedStages += 1;
-      saveGenerationCheckpoint(commonPayload, outlineResult, generatedStages);
-      updateProgress();
-    }
-  };
-  const workerResults = await Promise.allSettled(Array.from({ length: Math.min(2, pendingStageIndexes.length) }, () => worker()));
-  const failedWorker = workerResults.find((result) => result.status === 'rejected');
-  if (failedWorker) throw failedWorker.reason;
-  const generatedLessonCount = generatedStages.reduce((total, stage) => total + stage.lessons.length, 0);
-  if (generatedLessonCount !== Number(formData.lessonCount)) {
-    saveGenerationCheckpoint(commonPayload, outlineResult, new Array(stages.length));
-    const error = new Error('STAGE_LESSON_COUNT_MISMATCH');
-    error.reason = `完整规划应包含 ${formData.lessonCount} 个课次，实际生成 ${generatedLessonCount} 个。`;
-    error.suggestion = '请重新生成；系统不会再用占位课次补齐。';
-    throw error;
-  }
-  if (formData.includeExamTraining) {
-    const examLessonPattern = /模考|考试|真题|MCQ|FRQ|错题|讲评|订正|计时|套题|exam|mock|practice/i;
-    const examLessons = generatedStages.flatMap((stage) => stage.lessons).filter((lesson) => examLessonPattern.test(`${lesson.theme} ${lesson.content} ${lesson.goal}`));
-    const examTrainingHours = examLessons.reduce((total, lesson) => total + Number(lesson.duration || 0), 0);
-    const minimumExamTrainingHours = Number(formData.totalHours) * 0.2;
-    if (examTrainingHours + 0.001 < minimumExamTrainingHours) {
-      saveGenerationCheckpoint(commonPayload, outlineResult, new Array(stages.length));
-      const error = new Error('EXAM_TRAINING_LESSON_COUNT_MISMATCH');
-      error.reason = `已勾选考试训练，但规划中只有 ${examTrainingHours}h 考试训练，至少需要 ${minimumExamTrainingHours}h。`;
-      error.suggestion = '请重新生成，系统会补充 MCQ、FRQ、模考或错题讲评安排。';
-      throw error;
-    }
-  }
-  const { stages: unusedStages, rationale, ...summary } = outline;
-  const targetScore = outlineResult.targetScore || formData.targetScore || '';
+  const { coursePlan, summary } = result;
+  const targetScore = result.targetScore || formData.targetScore || '';
   const subjectName = createSubjectViewModel(subjectCode).displayName;
   return {
     ...summary,
-    coursePlan: {
-      rationale,
-      stages: generatedStages,
-      totalHours: Number(formData.totalHours),
-    },
+    coursePlan,
     salesFollowUp: buildBatchedSalesFollowUp(summary, subjectName, targetScore),
     teacherNotice: '',
     target: targetScore,
@@ -2276,7 +2208,7 @@ async function presentGeneratedReport(report, generationSource, notice, generati
 function displayGenerationFailure(notice, error, generationInput) {
   const checkpoint = generationInput?.source === 'ai'
     ? loadGenerationCheckpoint({ ...generationInput.formData, subjectCode: generationInput.subjectCode }) : null;
-  const progress = checkpoint ? `已保留 ${countCompletedStages(checkpoint.generatedStages)}/${checkpoint.outlineResult.outline.stages.length} 个阶段；继续生成会从可用进度接着处理。` : '';
+  const progress = checkpoint ? '已保留生成的阶段规划，继续时无需重新生成。' : '';
   const target = error.generationStage === 'render' ? $('#report-operation-notice') : notice;
   showWorkflowError(target, error, 'generate', progress);
 }
@@ -2738,6 +2670,19 @@ $('#quick-preview-report').addEventListener('click', () => {
     showWorkflowError($('#generation-notice'), new Error('QUICK_PREVIEW_FAILED'), 'preview');
   }
 });
+function switchReportImageSources(mode) {
+  const sourceKey = mode === 'print' ? 'printSrc' : 'screenSrc';
+  const typeKey = mode === 'print' ? 'printType' : 'screenType';
+  document.querySelectorAll('#parent-report [data-print-src]').forEach(element => {
+    if (element.tagName === 'SOURCE') {
+      element.srcset = element.dataset[sourceKey];
+      element.type = element.dataset[typeKey];
+    } else {
+      element.src = element.dataset[sourceKey];
+    }
+  });
+}
+
 async function waitForReportImages() {
   const report = $('#parent-report');
   const isAp = report.classList.contains('ap-report');
@@ -2751,7 +2696,9 @@ async function waitForReportImages() {
 
 function renderParentReading() {
   const reading = $('#parent-reading');
-  reading.replaceChildren(...[...$('#parent-report').children].map(sheet => sheet.cloneNode(true)));
+  const sheets = getVisibleReportPages($('#parent-report')).map(sheet => sheet.cloneNode(true));
+  for (const sheet of sheets) sheet.classList.remove('ap-only');
+  reading.replaceChildren(...sheets);
   reading.querySelectorAll('[id]').forEach(element => { element.id = `reading-${element.id}`; });
   reading.querySelectorAll('a[href^="#"]').forEach(link => {
     link.setAttribute('href', `#reading-${link.getAttribute('href').slice(1)}`);
@@ -3033,6 +2980,7 @@ $('#print-report').addEventListener('click', async () => {
     if (restored) return;
     restored = true;
     try {
+      switchReportImageSources('screen');
       setReportDisplayMode(previousMode, { resetEditors: false });
     } catch {
       $('#parent-report').classList.add('hidden');
@@ -3047,6 +2995,7 @@ $('#print-report').addEventListener('click', async () => {
   try {
     $('#report-operation-notice').classList.add('hidden');
     setReportDisplayMode('preview');
+    switchReportImageSources('print');
     await waitForReportImages();
     window.addEventListener('afterprint', restorePrintState, { once: true });
     window.print();

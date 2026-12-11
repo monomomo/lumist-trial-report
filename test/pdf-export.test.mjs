@@ -10,14 +10,16 @@ test('print flow waits for report images before opening the browser dialog', asy
   assert.doesNotMatch(source, /#report-document/);
   assert.match(source, /window\.addEventListener\('afterprint', restorePrintState/);
   assert.match(source, /const restorePrintState = \(\) =>/);
+  assert.match(source, /switchReportImageSources\('print'\);\s*await waitForReportImages\(\)/);
   assert.match(source, /await waitForReportImages\(\);[\s\S]*window\.print\(\)/);
 });
 
-test('the cover and contents render as selectable text', async () => {
+test('the original cover keeps a print asset and contents render as selectable text', async () => {
   const html = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
   assert.match(html, /id="contents-report-title"/);
   assert.match(html, /aria-label="报告目录"/);
-  assert.doesNotMatch(html, /data-print-src/);
+  assert.match(html, /id="report-cover-image"[\s\S]*?data-print-src="assets\/lumist-sat-cover-print\.jpg"/);
+  assert.doesNotMatch(html.match(/<article class="report-page report-contents-page">[\s\S]*?<\/article>/)?.[0] || '', /data-print-src/);
 });
 
 test('print flow does not attempt to override the browser PDF file name', async () => {

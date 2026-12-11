@@ -29,7 +29,7 @@ export function normalizeGenerationInput(input) {
 export function sameCoursePlan(first, second) {
   const normalize = (plan) => canonical({
     ...plan,
-    stages: plan.stages.map(({ assessment, id, lessons, ...stage }) => ({
+    stages: plan.stages.map(({ assessment, parentDescription, id, lessons, ...stage }) => ({
       ...stage,
       lessons: lessons.map(({ id, ...lesson }) => lesson),
     })),

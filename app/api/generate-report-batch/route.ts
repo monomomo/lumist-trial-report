@@ -3,9 +3,11 @@ import { AUTH_STATUS, getAuthResult } from '@/lib/auth/current-user';
 import { createGenerationDiagnostics, type GenerationStage } from '@/lib/reports/generation-diagnostics';
 import {
   GenerationRequestError,
+  generatePhasePlan,
   generateReportOutline,
   generateReportStage,
   outlineGenerationRequestSchema,
+  phasePlanGenerationRequestSchema,
   stageGenerationRequestSchema,
 } from '@/lib/reports/batch-generation';
 import { normalizeStageGenerationRequest } from '@/lib/reports/batch-model-output';
@@ -32,10 +34,13 @@ export async function POST(request: Request) {
     stage = 'request_validation';
     const body = await request.json().catch(() => null);
     const operation = body && typeof body === 'object' && 'operation' in body ? String(body.operation) : '';
-    const parsed = operation === 'outline' ? outlineGenerationRequestSchema.safeParse(body) : stageGenerationRequestSchema.safeParse(normalizeStageGenerationRequest(body));
+    const parsed = operation === 'plan' ? phasePlanGenerationRequestSchema.safeParse(body)
+      : operation === 'outline' ? outlineGenerationRequestSchema.safeParse(body)
+        : stageGenerationRequestSchema.safeParse(normalizeStageGenerationRequest(body));
     if (!parsed.success) return fail('INVALID_INPUT', 400, '填写信息未通过检查。', parsed.error.issues.map((issue) => ({ path: issue.path.map(String).join('.'), code: issue.code })));
     stage = 'model_generation';
-    const result = parsed.data.operation === 'outline' ? await generateReportOutline(parsed.data) : await generateReportStage(parsed.data);
+    const result = parsed.data.operation === 'plan' ? await generatePhasePlan(parsed.data)
+      : parsed.data.operation === 'outline' ? await generateReportOutline(parsed.data) : await generateReportStage(parsed.data);
     stage = 'response_assembly';
     diagnostics.record('succeeded', { stage, subjectCode: parsed.data.subjectCode, lessonCount: parsed.data.lessonCount });
     return NextResponse.json({ ...result, requestId: diagnostics.requestId }, { headers: { 'x-request-id': diagnostics.requestId } });

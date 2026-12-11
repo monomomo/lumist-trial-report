@@ -37,6 +37,18 @@ let failSave = false;
 let failHistory = false;
 let uploadError = 'EMPTY_DOCUMENT';
 let expireProfile = false;
+const uploadedPlan = {
+  totalHours: 2,
+  rationale: '原始 Excel 规划，保留老师确认的时长及顺序。',
+  stages: [{
+    title: '极限与连续判断',
+    description: '',
+    lessons: [
+      {duration:0.5,theme:'读取左右极限',content:'使用图像比较左极限及右极限。',difficulty:'',goal:'',unitCodes:[],sourceText:'示例原始安排 A'},
+      {duration:1.5,theme:'分段函数连续性',content:'完整保留老师的具体排课：列出两个区间，再核对连接点函数值。',difficulty:'',goal:'',unitCodes:[],sourceText:'示例原始安排 B'},
+    ],
+  }],
+};
 await page.route('**/api/**', async (route) => {
   const request = route.request();
   const path = new URL(request.url()).pathname;
@@ -64,17 +76,28 @@ await page.route('**/api/**', async (route) => {
     if (failSave) return route.abort('failed');
     response = { saved: true, id };
   } else if (path === '/api/generate-report') {
-    assert.equal(body.planningSource, 'ai');
-    assert.deepEqual(teachingPlan(body.lockedCoursePlan), teachingPlan(report.coursePlan));
-    response = { report: { ...report, overview: '我根据补充的课堂观察更新了本次试听总结。', coursePlan: body.lockedCoursePlan } };
+    if (body.planningSource === 'upload') {
+      assert.deepEqual(teachingPlan(body.lockedCoursePlan), uploadedPlan);
+      response = { report: { ...report, coursePlan: { ...body.lockedCoursePlan, stages: body.lockedCoursePlan.stages.map(stage => ({
+        ...stage, parentDescription: '结合图像和分段函数，判断连接处的连续性。',
+      })) }, planningContext: { ...report.planningContext, source:'upload' } } };
+    } else {
+      assert.equal(body.planningSource, 'ai');
+      response = { report: { ...report, overview: '我根据补充的课堂观察更新了本次试听总结。', coursePlan: body.lockedCoursePlan } };
+    }
   } else if (path === '/api/generate-report-batch') {
     if (failGeneration) return route.abort('failed');
     if (batchGate) await batchGate[body.operation]?.promise;
-    const stage = report.coursePlan.stages[0];
-    response = body.operation === 'outline'
-      ? { outline: { ...report, rationale: report.coursePlan.rationale, stages: [{ title: stage.title, description: stage.description, lessonCount: 2, startLessonNumber: 1, durations: [1, 1], assessment: { task: '限时完成两道连续性判断题，按判断依据计分。', target: '至少 8/10', adjustment: '未达标时复练左右极限的判断依据。' } }] }, targetScore: '5' }
-      : { lessons: report.coursePlan.stages.flatMap((item) => item.lessons) };
+    assert.equal(body.operation, 'plan');
+    const { coursePlan, salesFollowUp, generationInput, planningContext, ...summary } = report;
+    const stage = coursePlan.stages[0];
+    response = { summary, targetScore:'5', coursePlan: { ...coursePlan, stages: [{
+      ...stage, trainingKind:'knowledge',
+      assessment: {task:'结合图像判断函数连续性。',target:'能够解释不连续的原因。',adjustment:'复练左右极限。'},
+      lessons: coursePlan.stages.flatMap(item => item.lessons).map(lesson => ({...lesson, content:'', goal:'', difficulty:''})),
+    }] } };
   } else if (path === '/api/parse-course-plan') {
+    if (!uploadError) return route.fulfill({status:200, json:{lockedPlan:uploadedPlan, satReviewWarnings:[]}});
     return route.fulfill({ status: uploadError === 'UNAUTHORIZED' ? 401 : 400, contentType: 'application/json', body: JSON.stringify({ error: uploadError }) });
   } else throw new Error('Unexpected API: ' + path);
   await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(response) });
@@ -169,24 +192,22 @@ try {
   await requestGeneration();
   assert.match(await page.locator('#feedback-review-status').textContent(), /跳过识别/);
   await page.locator('#manual-feedback').click();
-  batchGate = { outline:Promise.withResolvers(), stage:Promise.withResolvers() };
+  batchGate = { plan:Promise.withResolvers() };
   await requestGeneration();
   await page.locator('[data-checklist-action="confirm"]').click();
-  await page.getByText('正在制定课程大纲', { exact:true }).waitFor();
+  await page.getByText('正在制定阶段规划', { exact:true }).waitFor();
   assert.equal(await page.locator('[data-form-module="planning"]').isDisabled(), true);
   assert.equal(await page.locator('#generation-notice').isVisible(), false);
-  batchGate.outline.resolve();
-  await page.getByText('正在生成课次', { exact:true }).waitFor();
-  assert.equal(await page.locator('#generation-progress-meter').getAttribute('max'), '1');
   const savedBatch = page.waitForResponse(response => response.url().endsWith('/api/reports') && response.request().method() === 'PATCH');
-  batchGate.stage.resolve();
+  batchGate.plan.resolve();
   batchGate = null;
   await savedBatch;
   await page.waitForFunction(() => document.querySelector('#report-view.active .eyebrow')?.textContent === '报告已保存');
-  assert.equal(requests.filter((item) => item.path === '/api/generate-report-batch').length, 2);
-  assert.equal(record.course_plan.stages[0].assessment.target, '至少 8/10');
+  assert.equal(requests.filter((item) => item.path === '/api/generate-report-batch').length, 1);
+  assert.equal(record.course_plan.stages[0].assessment.target, '能够解释不连续的原因。');
+  assert.ok(record.course_plan.stages[0].lessons.every(lesson => !lesson.content && !lesson.goal && !lesson.difficulty));
   assert.equal(await page.locator('#parent-report .compact-plan-stage').count(), 1);
-  console.log('PASS: explicit replanning calls outline and stage generation');
+  console.log('PASS: explicit replanning calls the phase endpoint once and does not generate lesson details');
   await page.locator('#report-view:not(.paper-source-editing) #parent-report.layout-edit-mode').waitFor();
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.locator('.reference-plan-page').first().evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
@@ -279,7 +300,7 @@ try {
   await submit();
   await page.waitForFunction(() => document.querySelector('#report-view.active .eyebrow')?.textContent === '报告已保存');
   assert.equal(requests.filter((item) => item.path === '/api/reports/reuse').length - reuseCount, 2);
-  assert.equal(requests.filter((item) => item.path === '/api/generate-report-batch').length - batchCount, 2);
+  assert.equal(requests.filter((item) => item.path === '/api/generate-report-batch').length - batchCount, 1);
   console.log('PASS: a persistent reuse lookup network failure retries twice and still generates the report');
   failGeneration = true;
   await page.locator('#regenerate-report').click();
@@ -415,6 +436,22 @@ try {
   assert.equal(await page.locator('#new-view').isVisible(), true);
   assert.deepEqual(errors, []);
   console.log('PASS: style preview can retry and return to the form from the complete layout');
+  await showFormModule('student');
+  await page.locator('#subject-search').fill('SAT 数学');
+  await page.locator('[data-subject-code="sat_math"]').click();
+  await page.locator('#quick-preview-report').click();
+  assert.equal(await page.locator('#parent-reading .report-promotion-page:visible').count(), 4);
+  assert.match(await page.locator('#parent-reading > .report-page').first().locator('img').getAttribute('src'), /sat-cover\.png$/);
+  assert.match(await page.locator('#reading-report-high-score-image').getAttribute('src'), /sat-high-score/);
+  await page.locator('[data-preview-mode="preview"]').click();
+  await page.emulateMedia({ media:'print' });
+  assert.equal(await page.locator('#parent-report .report-promotion-page:visible').count(), 4);
+  if (process.env.REPORT_TEST_SAT_PDF) {
+    await page.pdf({path:process.env.REPORT_TEST_SAT_PDF, preferCSSPageSize:true, printBackground:true});
+  }
+  await page.emulateMedia({ media:'screen' });
+  await page.locator('#back-edit').click();
+  console.log('PASS: SAT reading and print views retain all four matched promotional pages');
   const shortRecord = record;
   const longStages = Array.from({ length:20 }, (_, index) => ({
     ...report.coursePlan.stages[0], title:'阶段' + index + '阶段主题'.repeat(12),
@@ -459,15 +496,19 @@ try {
   assert.equal(await page.locator('#report-operation-notice').isVisible(), false);
   const layout = await page.locator('#parent-report > .report-page').evaluateAll(pages => ({
     size: pages.length,
+    appendices: pages.filter(sheet => sheet.matches('.report-promotion-page')).length,
     stageCount: pages.flatMap(sheet => [...sheet.querySelectorAll('.compact-plan-stage')]).length,
     clipped: pages.some(sheet => sheet.scrollHeight > sheet.clientHeight + 1),
-    contents: [...pages[0].querySelectorAll('[data-contents-page]')].map(item => [
+    contents: [...pages[1].querySelectorAll('[data-contents-page]')].map(item => [
       Number(item.textContent), pages.findIndex(sheet => sheet.id === item.dataset.contentsPage) + 1,
     ]),
   }));
-  assert.ok(layout.size <= 10 && layout.size > 4);
+  assert.ok(layout.size - layout.appendices <= 10 && layout.size - layout.appendices > 4);
+  assert.equal(layout.appendices, 5);
   assert.equal(layout.stageCount, 20);
   assert.equal(layout.clipped, false);
+  assert.equal(layout.contents.length, 3);
+  assert.equal(layout.contents[0][0], 3);
   assert.ok(layout.contents.every(([label, page]) => label === page && page > 0));
   if (process.env.REPORT_TEST_LONG_PDF) {
     await page.pdf({path:process.env.REPORT_TEST_LONG_PDF, preferCSSPageSize:true, printBackground:true});
@@ -500,13 +541,26 @@ try {
     });
   }
   const previewGeometry = await conclusionGeometry();
+  await page.evaluate(() => {
+    window.print = () => {
+      window.printAssets = [...document.querySelectorAll('#parent-report :is(.cover-page,.report-promotion-page) img')].map(image => image.currentSrc);
+    };
+  });
+  await page.locator('#print-report').click();
+  await page.waitForFunction(() => window.printAssets?.length === 6);
+  const printAssets = await page.evaluate(() => window.printAssets);
+  assert.match(printAssets[0], /ap-cover-print\.jpg/);
+  assert.match(printAssets[1], /ap-high-score-cases-print\.jpg/);
+  assert.match(printAssets[3], /company-introduction-print\.jpg/);
   await page.emulateMedia({ media: 'print' });
   assert.deepEqual(await conclusionGeometry(), previewGeometry);
   assert.equal(await page.locator('#report-view .paper-rail').isVisible(), false);
   assert.equal(await page.locator('#parent-report .reference-plan-page').count(), 1);
+  assert.equal(await page.locator('#parent-report .reference-plan-page h2').textContent(), '阶段安排与课时分配');
   const pdf = await page.pdf({ path: process.env.REPORT_TEST_SHORT_PDF, preferCSSPageSize: true, printBackground: true });
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   await page.emulateMedia({ media: 'screen' });
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   console.log('PASS: hand-written conclusions update the same report and appear in the A4 preview and PDF');
   await page.getByRole('button', { name: '继续编辑' }).click();
   await page.locator('#report-view [data-paper-chapter="plan"]').click();
@@ -563,6 +617,36 @@ try {
   await accountNotice.waitFor({ state:'hidden' });
   assert.equal(await page.locator('#sidebar-teacher').isVisible(), true);
   console.log('PASS: expired teacher session is readable and is rechecked after returning');
+  reusableId = null;
+  uploadError = '';
+  await showFormModule('student');
+  await page.locator('#subject-search').fill('AP Calculus AB');
+  await page.locator('[data-subject-code="ap_calculus_ab"]').click();
+  await page.locator('#student-name').fill('上传流程测试');
+  await showFormModule('planning');
+  await page.locator('label:has([name="planning-source"][value="upload"])').click();
+  await page.locator('#course-plan-file').setInputFiles(process.env.REPORT_TEST_XLSX || {
+    name:'阶段规划.xlsx', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer:Buffer.from('mock file'),
+  });
+  await page.locator('#course-plan-upload-status').getByText(/课程规划已确认：2 节，共 2 小时/).waitFor();
+  await showFormModule('feedback');
+  await page.locator('#teacher-notes').fill(input.teacherNotes);
+  const uploadedStart = requests.length;
+  const savedUpload = page.waitForResponse(response => response.url().endsWith('/api/reports') && response.request().method() === 'POST');
+  await submit();
+  await savedUpload;
+  const uploadedRequests = requests.slice(uploadedStart);
+  assert.equal(uploadedRequests.filter(item => item.path === '/api/generate-report').length, 1);
+  assert.ok(uploadedRequests.every(item => item.path !== '/api/generate-report-batch'));
+  assert.deepEqual(teachingPlan(record.course_plan.stages[0].lessons), uploadedPlan.stages[0].lessons);
+  assert.equal(await page.locator('#parent-report .compact-stage-topics').textContent(), '结合图像和分段函数，判断连接处的连续性。');
+  assert.doesNotMatch(await page.locator('#parent-report').textContent(), /完整保留老师的具体排课|班主任跟进/);
+  await page.emulateMedia({ media:'print' });
+  if (process.env.REPORT_TEST_UPLOAD_PDF) {
+    await page.pdf({path:process.env.REPORT_TEST_UPLOAD_PDF, preferCSSPageSize:true, printBackground:true});
+  }
+  await page.emulateMedia({ media:'screen' });
+  console.log('PASS: workbook upload generates only stage explanations and preserves locked lesson rows exactly');
 } catch (error) {
   console.error({ errors, apiRequests: requests.map(({ path, method }) => ({ path, method })), history: await page.locator('#history-list').textContent(), examOptions: await page.locator('#ap-exam-date').innerHTML() });
   throw error;

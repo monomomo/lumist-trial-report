@@ -111,7 +111,7 @@ test('upload prompts restrict AI to extraction and narrative-only report work', 
   assert.doesNotMatch(reportInput, /coursePlan|stages|lessons/);
 });
 
-test('upload API keeps files in memory and generates only the trial summary around the locked plan', async () => {
+test('upload API keeps files in memory and adds only summary and phase descriptions to the locked plan', async () => {
   const parseRoute = await readFile(new URL('../app/api/parse-course-plan/route.ts', import.meta.url), 'utf8');
   const reportRoute = await readFile(new URL('../app/api/generate-report/route.ts', import.meta.url), 'utf8');
   assert.match(parseRoute, /request\.formData\(\)/);
@@ -123,11 +123,11 @@ test('upload API keeps files in memory and generates only the trial summary arou
   assert.match(reportRoute, /buildLockedReportPrompt\(subject\.displayName\)/);
   assert.match(reportRoute, /buildLockedReportInput\(\{/);
   assert.match(reportRoute, /uploadedSummarySchema/);
-  assert.match(reportRoute, /uploadedStageAssessmentResultSchema/);
+  assert.match(reportRoute, /uploadedStageResultSchema/);
   assert.match(reportRoute, /requestUploadedSummary/);
-  assert.match(reportRoute, /requestStageAssessment/);
+  assert.match(reportRoute, /requestStageSummaries/);
   assert.match(reportRoute, /buildUploadedAssessmentFallback/);
-  assert.match(reportRoute, /Math\.min\(2, stagesNeedingAssessment\.length\)/);
+  assert.match(reportRoute, /Promise\.allSettled\(batches\.map\(requestStageSummaries\)\)/);
   assert.doesNotMatch(reportRoute, /uploadedSummarySchema\.extend\(\{ assessments/);
   assert.match(reportRoute, /coursePlan: reportCoursePlan/);
   assert.match(reportRoute, /teacherNotice: buildTeacherNotice\(parsed\.data\.teacherNotes\)/);

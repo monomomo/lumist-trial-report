@@ -32,7 +32,7 @@ function validateCoursePlan(coursePlan, { allowSparseLessons = false } = {}) {
       Object.entries(lessonLimits).forEach(([field, limit]) => {
         const value = String(lesson[field] || '');
         const path = `stages.${stageIndex}.lessons.${lessonIndex}.${field}`;
-        if (!value.trim() && (!allowSparseLessons || field === 'theme')) errors.push({ path, message: `请填写${{ theme: '课时主题', content: '课堂内容', goal: '当课目标', difficulty: '重难点' }[field]}` });
+        if (!value.trim() && ((!allowSparseLessons && !stage.trainingKind) || field === 'theme')) errors.push({ path, message: `请填写${{ theme: '课时主题', content: '课堂内容', goal: '当课目标', difficulty: '重难点' }[field]}` });
         if (value.length > limit) warnings.push({ path, message: `${{ theme: '课时主题', content: '课堂内容', goal: '当课目标', difficulty: '重难点' }[field]}超过 ${limit} 字，可能影响报告排版` });
       });
     });

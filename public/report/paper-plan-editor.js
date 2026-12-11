@@ -243,8 +243,13 @@ export function mountPlanEditor({ getCoursePlan, commitCoursePlan, onApply }) {
       field.append(caption, control);
       fields.append(field);
     }
-    addField(stage.description, '阶段重点', 160, value => { stage.description = value; });
+    const descriptionField = stage.parentDescription ? 'parentDescription' : 'description';
+    addField(stage[descriptionField], '阶段重点', 180, value => {
+      if (descriptionField === 'parentDescription' && !value.trim()) delete stage.parentDescription;
+      else stage[descriptionField] = value;
+    });
     if (stage.assessment) {
+      addField(stage.assessment.objective, '阶段目标', 100, value => { stage.assessment.objective = value; });
       addField(stage.assessment.task, '阶段测重点', 120, value => { stage.assessment.task = value; });
     }
     group.append(fields);

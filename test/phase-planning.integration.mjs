@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { registerHooks } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = new URL('../', import.meta.url);
+const fixtures = {
+  '@/lib/auth/current-user': 'export const AUTH_STATUS={SUPABASE_NOT_CONFIGURED:"off",NOT_AUTHENTICATED:"no"}; export async function getAuthResult(){return {status:"yes",user:{id:"local-test",role:"teacher"}}}',
+  'next/server': 'export const NextResponse=Response;',
+};
+registerHooks({
+  resolve(specifier, context, next) {
+    if (Object.hasOwn(fixtures, specifier)) return { url:`data:text/javascript,${encodeURIComponent(fixtures[specifier])}`, shortCircuit:true };
+    if (specifier.startsWith('@/') || (specifier.startsWith('.') && context.parentURL?.startsWith(root.href) && !context.parentURL.includes('/node_modules/'))) {
+      const candidate = specifier.startsWith('@/') ? new URL(specifier.slice(2), root) : new URL(specifier, context.parentURL);
+      const localPath = fileURLToPath(candidate);
+      for (const filename of [localPath, `${localPath}.ts`, `${localPath}.js`, localPath.replace(/\.js$/, '.ts')]) {
+        if (existsSync(filename) && /\.(?:ts|js|mjs)$/.test(filename)) return next(pathToFileURL(filename).href, context);
+      }
+    }
+    return next(specifier, context);
+  },
+});
+
+const summary = {
+  overview:'学生正在同步学习极限与连续性，本次聚焦图像判断。',
+  classroomStatus:'课堂上通过图像讨论了左右极限的区别。',
+  strength:'能够指出图像在连接点左右呈现的不同趋势。',
+  currentFocus:'补充分段函数在连接点的连续性判断。',
+  lessonTitle:'根据图像判断函数连续性',
+  lessonSummary:'根据图像讨论左右极限、函数值和连续性三者的关系。',
+  performance:'学生能解释图像特征，连接点的函数值判断需要练习。',
+  outcomes:['认识到左右极限要分别从图像中读取。'],
+  priorityAreas:['左右极限判断','分段函数连续性'],
+};
+const assessment = {
+  objective:'能独立判断函数在连接点是否连续。',
+  examValue:'用于解释分段函数在指定点的连续性。',
+  targetMasteryPercent:null,
+  task:'检查左右极限与函数值是否一致。',
+  target:'能写出连续性判断依据。',
+  adjustment:'复练连接处存在跳跃的图像。',
+};
+const lessonA = {sourceNumber:'1',duration:0.5,theme:'读取图像',content:'对照不同方向读取左右极限并描述变化趋势。',sourceText:'原表第1课：用图像分别读取左右极限。'};
+const lessonB = {sourceNumber:'2',duration:1.5,theme:'连接点判断',content:'分别求左右极限与函数值，并说明不连续的原因。',sourceText:'原表第2课：求分段函数在连接处的极限及函数值。'};
+const extraction = {title:'阶段测试 Excel',declaredLessonCount:2,declaredTotalHours:2,
+  stages:[{title:'极限与连续性',description:'图像和分段函数',declaredLessonCount:2,declaredHours:2,lessons:[lessonA,lessonB]}],corrections:[],ambiguities:[]};
+const calls = [];
+let plannedCount = 2;
+let unitCode = 'calc_u1';
+let badUploadIndexes = false;
+const server = createServer(async (request, response) => {
+  let json;
+  try {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    json = JSON.parse(body);
+    const name = json.text.format.name;
+    calls.push(name);
+    let output;
+    if (name === 'trial_report_phase_plan') {
+      assert.match(json.input[0].content, /不返回 lessons/);
+      assert.ok(!Object.hasOwn(json.text.format.schema.properties.stages.items.properties, 'lessons'));
+      output = { ...summary, rationale:'根据阶段测中对左右极限和函数值的判断表现调整复习重点。',
+        stages:[{title:'极限与连续性',description:'根据图像与分段函数判断连接点的连续性。',lessonCount:plannedCount,unitCodes:[unitCode],trainingKind:'knowledge',assessment}] };
+    } else if (name === 'uploaded_course_plan') {
+      assert.match(json.input[1].content, /\[工作表：.+\]/);
+      output = extraction;
+    } else if (name === 'uploaded_plan_trial_summary') {
+      output = summary;
+    } else if (name === 'uploaded_plan_phase_summaries') {
+      const stages = JSON.parse(json.input[1].content);
+      assert.equal(stages[0].hours, 2);
+      assert.match(stages[0].topics[1], /分别求左右极限与函数值/);
+      output = {phases:[{index:badUploadIndexes ? 1 : 0,description:'使用图像和分段函数判断连接点是否连续。',assessment}]};
+    } else throw new Error(`Unexpected test schema: ${name}`);
+    response.writeHead(200, {'Content-Type':'application/json'});
+    response.end(JSON.stringify({object:'response',id:'resp_test_local',status:'completed',output:[{
+      id:'msg_test_local',status:'completed',type:'message',role:'assistant',
+      content:[{type:'output_text',text:JSON.stringify(output),annotations:[]}],
+    }]}));
+  } catch (error) {
+    response.writeHead(500, {'Content-Type':'application/json'});
+    response.end(JSON.stringify({error:{message:error.message}}));
+  }
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+process.env.OPENAI_API_KEY = 'local-placeholder';
+process.env.OPENAI_BASE_URL = `http://127.0.0.1:${server.address().port}/v1`;
+process.env.OPENAI_MODEL = 'test-model';
+
+const common = {subjectCode:'ap_calculus_ab',studentName:'流程测试',totalHours:2,lessonCount:2,currentScore:'',targetScore:'5',
+  examDate:'2027年5月',planningScenario:'synchronous',teacherNotes:'试听课上根据图像讨论左右极限及函数值，学生能读出变化趋势，后续需要练习分段函数在连接点的判断。'};
+const post = (payload) => new Request('http://localhost/test', {method:'POST',body:JSON.stringify(payload),headers:{'Content-Type':'application/json'}});
+try {
+  const [batch, generate, parse, {buildLockedPlan}, {reportCreateSchema}] = await Promise.all([
+    import('../app/api/generate-report-batch/route.ts'),
+    import('../app/api/generate-report/route.ts'),
+    import('../app/api/parse-course-plan/route.ts'),
+    import('../lib/course-plan-upload/schema.ts'),
+    import('../lib/reports/schema.ts'),
+  ]);
+  let result = await batch.POST(post({...common,operation:'plan'}));
+  assert.equal(result.status, 200, JSON.stringify(await result.clone().json()));
+  const planned = await result.json();
+  assert.deepEqual(calls, ['trial_report_phase_plan']);
+  assert.deepEqual(planned.coursePlan.stages[0].lessons.map(lesson => lesson.duration), [1,1]);
+  assert.ok(planned.coursePlan.stages[0].lessons.every(lesson => !lesson.content && !lesson.goal && !lesson.difficulty));
+  assert.equal(planned.coursePlan.stages[0].assessment.targetMasteryPercent, undefined);
+  assert.ok(planned.coursePlan.stages[0].assessment.examWeight);
+  const save = reportCreateSchema.safeParse({studentName:common.studentName,subject:'AP Calculus AB',currentScore:'',targetScore:'5',
+    examDate:common.examDate,teacherNotes:common.teacherNotes,reportData:planned.summary,coursePlan:planned.coursePlan,
+    salesFollowUp:{positive:'测试',urgent:'测试',angle:'测试',script:'测试'}});
+  assert.equal(save.success, true, JSON.stringify(save.error?.issues));
+  plannedCount = 1;
+  result = await batch.POST(post({...common,operation:'plan'}));
+  assert.equal((await result.json()).error, 'OUTLINE_LESSON_COUNT_MISMATCH');
+  plannedCount = 2;
+  unitCode = 'chem_u1';
+  result = await batch.POST(post({...common,operation:'plan'}));
+  assert.equal((await result.json()).error, 'INVALID_UNIT_CODE');
+  unitCode = 'calc_u1';
+  result = await batch.POST(post({...common,operation:'plan',includeExamTraining:true}));
+  assert.equal((await result.json()).error, 'EXAM_TRAINING_LESSON_COUNT_MISMATCH');
+  console.log('PASS: AI endpoint uses a single phase response and rejects wrong counts, wrong syllabus and insufficient exam training');
+
+  let lockedCoursePlan = buildLockedPlan(extraction);
+  if (process.env.REPORT_TEST_XLSX) {
+    const form = new FormData();
+    form.append('file', new File([await readFile(process.env.REPORT_TEST_XLSX)], 'test.xlsx'));
+    form.append('subjectCode', common.subjectCode);
+    result = await parse.POST(new Request('http://localhost/test', {method:'POST',body:form}));
+    assert.equal(result.status, 200);
+    const parsed = await result.json();
+    assert.deepEqual(parsed.lockedPlan, lockedCoursePlan);
+    lockedCoursePlan = parsed.lockedPlan;
+    console.log('PASS: actual XLSX bytes reached the upload extractor and produced a validated locked plan using the local model fixture');
+  }
+  const uploaded = await generate.POST(post({...common,planningSource:'upload',lockedCoursePlan}));
+  assert.equal(uploaded.status, 200, JSON.stringify(await uploaded.clone().json()));
+  const report = (await uploaded.json()).report;
+  assert.deepEqual(report.coursePlan.stages[0].lessons, lockedCoursePlan.stages[0].lessons);
+  assert.match(report.coursePlan.stages[0].parentDescription, /判断连接点/);
+  assert.equal(report.coursePlan.stages[0].assessment.targetMasteryPercent, undefined);
+  assert.deepEqual(calls.slice(-2), ['uploaded_plan_trial_summary','uploaded_plan_phase_summaries']);
+  badUploadIndexes = true;
+  const fallback = await generate.POST(post({...common,planningSource:'upload',lockedCoursePlan}));
+  assert.equal(fallback.status, 200);
+  const fallbackReport = (await fallback.json()).report;
+  assert.equal(fallbackReport.coursePlan.stages[0].parentDescription, undefined);
+  assert.deepEqual(fallbackReport.coursePlan.stages[0].lessons, lockedCoursePlan.stages[0].lessons);
+  assert.ok(fallbackReport.qualityReview.modelWarnings.some(warning => warning.includes('第 1 阶段')));
+  console.log('PASS: uploaded phases use the Excel topics without altering lesson detail, even when the model returns a wrong index');
+} finally {
+  await new Promise(resolve => server.close(resolve));
+}

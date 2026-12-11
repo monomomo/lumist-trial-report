@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>路觅教育｜试听课报告生成器</title>
-    <link rel="stylesheet" href="styles.css?v=compact-report-1" />
+    <link rel="stylesheet" href="styles.css?v=compact-report-3" />
     <link rel="stylesheet" href="paper-workspace.css?v=compact-report-1" />
   </head>
   <body>
@@ -305,6 +305,16 @@
           <section id="parent-reading" class="parent-reading hidden" aria-label="家长版阅读预览"></section>
 
           <div id="parent-report" class="report-document teacher-workspace-mode">
+            <article class="report-page cover-page delivery-only">
+              <img
+                id="report-cover-image"
+                src="assets/lumist-sat-cover.png"
+                data-screen-src="assets/lumist-sat-cover.png"
+                data-print-src="assets/lumist-sat-cover-print.jpg"
+                alt="路觅 SAT 学员学情报告封面"
+              />
+            </article>
+
             <article class="report-page report-contents-page">
               <img class="report-brand-header" src="assets/lumist-report-header-black.png" alt="路觅教育" />
               <p class="page-kicker">试听课报告</p>
@@ -314,7 +324,7 @@
                 <h3>报告目录</h3>
                 <a href="#report-trial-summary"><span><b>试听学情</b><small>课堂表现与后续学习建议</small></span><strong data-contents-page="report-trial-summary"></strong></a>
                 <a href="#report-plan-overview"><span><b>课程规划</b><small>课时分配、知识点与阶段测</small></span><strong data-contents-page="report-plan-overview"></strong></a>
-                <a href="#report-services"><span><b>配套服务</b><small>模考系统与班主任跟进</small></span><strong data-contents-page="report-services"></strong></a>
+                <a href="#report-promotion"><span><b>机构介绍与高分案例</b><small>学员成果、机构与课程介绍</small></span><strong data-contents-page="report-promotion"></strong></a>
               </nav>
             </article>
 
@@ -372,20 +382,63 @@
               </div>
             </article>
 
-            <article class="report-page report-services-page" id="report-services">
-              <img class="report-brand-header" src="assets/lumist-report-header-black.png" alt="路觅教育" />
-              <p class="page-kicker">配套服务</p>
-              <h2>练习、模考与学习跟进</h2>
-              <section class="report-service-card">
-                <h3>模考系统</h3>
-                <p>按科目和学习进度使用知识点练习或整套模拟。知识点梳理完成后，可根据老师的备考安排使用考前模考，检查限时作答与综合应用。</p>
-                <ul><li>查看作答结果和错题，了解哪些知识点还需要巩固。</li><li>老师可结合阶段测或模考结果调整后续训练重点。</li></ul>
-                <p class="report-service-note">适用科目、开放范围和模考安排以实际服务及本次课程方案为准。</p>
-              </section>
-              <section class="report-service-card">
-                <h3>班主任跟进</h3>
-                <ul><li><b>开课前：</b>协助确认排课与沟通方式。</li><li><b>学习中：</b>同步课程进度，协助跟进阶段反馈。</li><li><b>需要调整时：</b>协助家长与任课老师沟通后续安排。</li></ul>
-              </section>
+            <article class="report-page sat-results-page report-promotion-page delivery-only" id="report-promotion">
+              <img
+                id="report-high-score-image"
+                src="assets/lumist-sat-high-score-cases.jpg"
+                data-screen-src="assets/lumist-sat-high-score-cases.jpg"
+                data-print-src="assets/lumist-sat-high-score-cases-print.jpg"
+                alt="路觅 2026 SAT 学员高分案例"
+              />
+            </article>
+
+            <article class="report-page ap-subject-results-page ap-only report-promotion-page delivery-only">
+              <img
+                src="assets/lumist-ap-subject-results.jpg"
+                alt="路觅 2026 AP 热门学科高分占比"
+                width="904"
+                height="1280"
+                decoding="async"
+              />
+            </article>
+
+            <article class="report-page company-page data-impact-page report-promotion-page delivery-only">
+              <picture>
+                <source
+                  srcset="assets/lumist-company-introduction.webp"
+                  data-screen-src="assets/lumist-company-introduction.webp"
+                  data-print-src="assets/lumist-company-introduction-print.jpg"
+                  data-screen-type="image/webp"
+                  data-print-type="image/jpeg"
+                  type="image/webp"
+                />
+                <img
+                  src="assets/lumist-company-introduction.jpeg"
+                  data-screen-src="assets/lumist-company-introduction.jpeg"
+                  data-print-src="assets/lumist-company-introduction-print.jpg"
+                  alt="路觅教育公司介绍"
+                  width="2380"
+                  height="3368"
+                  decoding="async"
+                />
+              </picture>
+            </article>
+
+            <article class="report-page course-introduction-page report-promotion-page delivery-only">
+              <img
+                src="assets/lumist-course-introduction.jpg"
+                data-screen-src="assets/lumist-course-introduction.jpg"
+                data-print-src="assets/lumist-course-introduction-print.jpg"
+                alt="路觅教育课程介绍"
+              />
+            </article>
+
+            <article class="report-page closing-page report-promotion-page delivery-only">
+              <img
+                id="report-closing-image"
+                src="assets/lumist-sat-back.png"
+                alt="路觅 SAT 学员学情报告封底"
+              />
             </article>
           </div>
 
@@ -538,6 +591,6 @@
         </div>
       </form>
     </dialog>
-    <script type="module" src="app.js?v=compact-report-1"></script>
+    <script type="module" src="app.js?v=phase-plan-1"></script>
   </body>
 </html>

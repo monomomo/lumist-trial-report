@@ -4,6 +4,7 @@ import { SUBJECT_CODES, SUBJECT_CATALOG, validateSubjectScores } from '../subjec
 import { PLANNING_FOCUS_AREA_CODES, PLANNING_SCENARIO_CODES, normalizePlanningFocusAreas } from './planning-context.js';
 import { satEnglishAssessmentSchema, satMathHoursSchema } from './sat-context-validation.js';
 import { generationSnapshotSchema } from './generation-snapshot-schema.js';
+import { phaseStageStorageShape } from './phase-planning.ts';
 
 const subjectNames = SUBJECT_CODES.map((code) => SUBJECT_CATALOG[code].displayName) as [string, ...string[]];
 const subjectSchema = z.enum(subjectNames);
@@ -26,6 +27,7 @@ const coursePlanSchema = z.object({
     id: z.uuid().optional(),
     title: z.string().trim().min(1).max(100),
     description: z.string().trim().max(300),
+    ...phaseStageStorageShape,
     assessment: stageAssessmentSchema.optional(),
     lessons: z.array(lessonSchema).min(1).max(60),
   }).strict()).min(1).max(20),

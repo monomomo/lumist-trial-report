@@ -115,14 +115,15 @@ test('report headers keep one size and page position across content density mode
   assert.equal(styles.includes('report-brand-header { width:225px'), false);
 });
 
-test('the compact PDF contains a table of contents and services, without promotional appendices', async () => {
+test('the compact PDF retains the original promotional appendices without the paused services page', async () => {
   const html = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
-  for (const id of ['report-trial-summary', 'report-plan-overview', 'report-services']) {
+  for (const id of ['report-trial-summary', 'report-plan-overview', 'report-promotion']) {
     assert.ok(html.includes('data-contents-page="' + id + '"'));
   }
-  assert.match(html, /模考系统/);
-  assert.match(html, /班主任跟进/);
-  assert.doesNotMatch(html, /teacher-page|company-page|closing-page|report-high-score-image/);
+  assert.doesNotMatch(html, /id="report-services"|班主任跟进/);
+  assert.doesNotMatch(html, /teacher-page/);
+  const appendices = ['sat-results-page', 'ap-subject-results-page', 'company-page', 'course-introduction-page', 'closing-page'];
+  assert.deepEqual([...html.matchAll(/<article class="report-page (\S+)[^"]*report-promotion-page/g)].map(match => match[1]), appendices);
 });
 
 test('new report form starts with empty teacher inputs', async () => {
@@ -276,16 +277,14 @@ test('generation handles non-JSON platform timeout pages without exposing parser
   assert.match(requestSource, /生成请求等待超时/);
 });
 
-test('AI-led reports generate an exact course plan in validated stage batches', async () => {
+test('AI-led reports request a phase plan without generating detailed lessons', async () => {
   const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   const generationSource = await readFile(new URL('../lib/reports/batch-generation.ts', import.meta.url), 'utf8');
-  assert.match(appSource, /operation: 'outline'/);
-  assert.match(appSource, /operation: 'stage'/);
-  assert.match(appSource, /Math\.min\(2, pendingStageIndexes\.length\)/);
-  assert.match(appSource, /retryGenerationStep[\s\S]*STAGE_LESSON_COUNT_MISMATCH/);
-  assert.match(generationSource, /plannedCount !== context\.lessonDurations\.length/);
-  assert.match(generationSource, /stageResult\.lessons\.length !== input\.stage\.lessonCount/);
-  assert.match(generationSource, /当前阶段包含无效或缺失的 AP Unit 编码/);
+  assert.match(appSource, /operation: 'plan'/);
+  assert.doesNotMatch(appSource, /operation: 'outline'|operation: 'stage'/);
+  assert.match(generationSource, /只写阶段，不返回 lessons/);
+  assert.match(generationSource, /allocatePhaseSlots\(stages, context\.lessonDurations\)/);
+  assert.match(generationSource, /AI 没有为课程阶段关联正确的 AP 考纲部分/);
   assert.doesNotMatch(appSource, /generateAiReport[\s\S]*reconcileCoursePlanLessonCount/);
 });
 
@@ -300,9 +299,9 @@ test('batched generation forbids invented classroom evidence', async () => {
   assert.match(guardSource, /具体作答过程将在后续练习中继续观察/);
 });
 
-test('Vercel generation saves completed stages without requiring a Netlify worker', async () => {
+test('Vercel generation saves the finished phase plan without requiring a Netlify worker', async () => {
   const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
-  assert.match(appSource, /saveGenerationCheckpoint\(commonPayload, outlineResult, generatedStages\)/);
+  assert.match(appSource, /saveGenerationCheckpoint\(commonPayload, result\)/);
   assert.match(appSource, /loadGenerationCheckpoint\(commonPayload\)/);
   assert.doesNotMatch(appSource, /report-generation-jobs|pollGenerationJob|\.netlify\/functions/);
 });

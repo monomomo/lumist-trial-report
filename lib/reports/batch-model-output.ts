@@ -67,6 +67,12 @@ export function normalizeGeneratedAssessment(value: unknown) {
   };
 }
 
+export function normalizePhaseAssessment(value: unknown) {
+  const raw = value && typeof value === 'object' && 'targetMasteryPercent' in value ? value.targetMasteryPercent : null;
+  const percent = normalizePercent(raw);
+  return { ...normalizeGeneratedAssessment(value), targetMasteryPercent: percent !== null && percent >= 50 && percent <= 100 ? percent : null };
+}
+
 export const MAX_AP_GENERATION_STAGES = 12;
 
 export function generationStageLimit(subjectCode: string) {
@@ -135,14 +141,14 @@ export function normalizeStageGenerationRequest(value: unknown) {
   };
 }
 
-function normalizeUnitCode(value: unknown, allowedUnitCodes: string[]) {
+export function normalizeUnitCode(value: unknown, allowedUnitCodes: string[]) {
   if (typeof value !== 'string') return value;
   const normalized = value.trim();
   const direct = allowedUnitCodes.find((code) => code.toLowerCase() === normalized.toLowerCase());
   if (direct) return direct;
   const embedded = allowedUnitCodes.find((code) => new RegExp(`(?:^|\\s)${code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|\\s)`, 'i').test(normalized));
   if (embedded) return embedded;
-  const unitNumber = normalized.match(/(?:unit|u)\s*0*(\d{1,2})\b/i)?.[1];
+  const unitNumber = normalized.match(/\b(?:unit|u)\s*0*(\d{1,2})\b/i)?.[1];
   if (!unitNumber) return normalized;
   return allowedUnitCodes.find((code) => code.toLowerCase().endsWith(`_u${Number(unitNumber)}`)) || normalized;
 }

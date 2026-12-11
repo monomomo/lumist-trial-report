@@ -30,6 +30,15 @@ export const generatedStageAssessmentSchema = z.object({
   adjustment:z.string().trim().min(1).max(120),
 }).strict();
 
+export const phaseAssessmentModelSchema = generatedStageAssessmentSchema.extend({
+  targetMasteryPercent: generatedStageAssessmentSchema.shape.targetMasteryPercent.nullable(),
+});
+
+export function storePhaseAssessment(assessment: z.infer<typeof phaseAssessmentModelSchema>) {
+  const { targetMasteryPercent, ...description } = assessment;
+  return { ...description, ...(targetMasteryPercent === null ? {} : { targetMasteryPercent }) };
+}
+
 export function normalizeGeneratedStageAssessment(assessment: z.infer<typeof generatedStageAssessmentSchema>): z.infer<typeof stageAssessmentSchema> {
   return {
     objective:assessment.objective,

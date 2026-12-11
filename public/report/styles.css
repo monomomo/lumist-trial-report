@@ -890,6 +890,11 @@ details[open]> .quality-notice-header::after,details[open]> .editor-disclosure::
 #parent-reading .report-page { height:auto; min-height:0; aspect-ratio:auto; overflow:visible; padding-bottom:28px; }
 #parent-reading .report-page-number { display:none; }
 #parent-reading .report-contents { margin-top:24px; }
+.report-page:is(.cover-page,.report-promotion-page),#parent-reading .report-page:is(.cover-page,.report-promotion-page) { padding:0 !important; }
+#parent-report .report-promotion-page::before { display:none; }
+.report-page:is(.cover-page,.report-promotion-page) img { object-fit:contain; }
+#parent-reading .report-page:is(.cover-page,.report-promotion-page) img { width:100%; height:auto; }
+@media print { #parent-report :is(.cover-page,.report-promotion-page) img { object-fit:contain !important; } }
 .report-page-number { justify-content:flex-end; }
 @media screen and (max-width:650px) {
   #parent-reading .report-page { padding-inline:18px !important; }
