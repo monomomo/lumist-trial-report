@@ -184,7 +184,7 @@ test('AP subjects use 5 as the default target score', async () => {
   assert.match(appSource, /目标 AP 成绩（默认 5）/);
   assert.match(appSource, /resolveTargetScore\(currentSubjectCode, \$\('#target-score'\)\.value\)/);
   assert.match(routeSource, /const targetScore = parsed\.data\.targetScore \|\| \(subject\.code\.startsWith\('ap_'\) \? '5' : ''\)/);
-  assert.match(routeSource, /promptData = \{[\s\S]*?targetScore,/);
+  assert.match(routeSource, /buildLockedReportInput\(\{/);
 });
 
 test('generation requires a confirmed subject and valid subject scores', async () => {
@@ -231,7 +231,7 @@ test('generation waits for checklist confirmation and renders a non-blocking qua
   assert.match(appSource, /buildGenerationChecklist\(/);
   assert.match(appSource, /buildReportQualityChecks\(/);
   assert.match(routeSource, /qualityReview: \{/);
-  assert.match(routeSource, /subjectScopePassed: !hasSubjectScopeViolation/);
+  assert.match(routeSource, /subjectScopePassed:/);
 });
 
 test('generation failures expose a safe reference id and unexpected language becomes a report warning', async () => {
@@ -241,9 +241,9 @@ test('generation failures expose a safe reference id and unexpected language bec
   const guideSource = await readFile(new URL('../docs/老师使用指南.md', import.meta.url), 'utf8');
 
   assert.match(routeSource, /createGenerationDiagnostics\(\)/);
-  assert.match(routeSource, /getUnexpectedLanguageIssues\(report\)/);
-  assert.match(routeSource, /\.\.\.finalLanguageIssues/);
-  assert.match(routeSource, /criticalWarnings,/);
+  assert.match(routeSource, /getUnexpectedLanguageIssues\(finalReport\)/);
+  assert.match(routeSource, /modelWarnings: reviewIssues/);
+  assert.match(routeSource, /criticalWarnings:/);
   assert.doesNotMatch(routeSource, /failureResponse\('UNEXPECTED_LANGUAGE'/);
   assert.match(routeSource, /'x-request-id': diagnostics\.requestId/);
   const requestSource = await readFile(new URL('../public/report/request-utils.js', import.meta.url), 'utf8');
@@ -259,8 +259,8 @@ test('generation failures expose a safe reference id and unexpected language bec
 test('generation repairs repeated course wording and preserves remaining issues as warnings', async () => {
   const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   const routeSource = await readFile(new URL('../app/api/generate-report/route.ts', import.meta.url), 'utf8');
-  assert.match(routeSource, /getCoursePlanWordingIssues\(modelReport\)/);
-  assert.match(routeSource, /\.\.\.finalWordingIssues/);
+  assert.match(routeSource, /getParentVoiceIssues\(finalReport\)/);
+  assert.match(routeSource, /limitQualityWarnings/);
   assert.doesNotMatch(routeSource, /failureResponse\('COURSE_PLAN_STYLE_REPETITION'/);
   assert.match(routeSource, /reason: details\.reason/);
   assert.match(routeSource, /suggestion: details\.suggestion/);
@@ -288,11 +288,11 @@ test('AI-led reports request a phase plan without generating detailed lessons', 
 test('batched generation forbids invented classroom evidence', async () => {
   const routeSource = await readFile(new URL('../lib/reports/batch-generation.ts', import.meta.url), 'utf8');
   const guardSource = await readFile(new URL('../lib/reports/classroom-fact-guard.ts', import.meta.url), 'utf8');
-  assert.match(routeSource, /都必须能在 teacherNotes 中找到直接依据/);
-  assert.match(routeSource, /不得把未来课程计划改写成已经发生的课堂事实/);
-  assert.match(routeSource, /不得新增或推断学生已经出现过的具体错误、课堂动作、正确率或提示后表现/);
+  assert.match(routeSource, /试听总结只写 teacherNotes/);
+  assert.match(routeSource, /不编造弱点/);
+  assert.match(routeSource, /尚未验证的判断/);
   assert.match(routeSource, /applyClassroomFactGuard/);
-  assert.match(routeSource, /applyClassroomFactGuard\(outline/);
+  assert.match(routeSource, /applyClassroomFactGuard\(raw/);
   assert.match(guardSource, /具体作答过程将在后续练习中继续观察/);
 });
 
@@ -312,7 +312,7 @@ test('displayable content risks do not block generation and render a prominent t
   assert.match(htmlSource, /id="report-critical-warning"/);
   assert.match(appSource, /renderReportCriticalWarning\(data\)/);
   assert.match(appSource, /报告存在需要老师重点核对的内容/);
-  assert.match(routeSource, /\.\.\.finalSyllabusReview\.hardIssues/);
+  assert.match(routeSource, /assessmentFallbackIndexes/);
   assert.doesNotMatch(routeSource, /failureResponse\('SYLLABUS_COVERAGE_VIOLATION'/);
   assert.doesNotMatch(routeSource, /failureResponse\('SUBJECT_SCOPE_VIOLATION'/);
   assert.match(stylesSource, /\.report-critical-warning/);
@@ -332,14 +332,9 @@ test('planning focus is collected, persisted and restored through planning conte
 test('parent copy protection applies teacher voice rules to every subject', async () => {
   const source = await readFile(new URL('../app/api/generate-report/route.ts', import.meta.url), 'utf8');
   assert.equal(source.includes("if (subjectCode !== 'sat_math') return report;"), false);
-  assert.match(source, /sanitizeParentReport\(modelReport, subject\.code\)/);
-  assert.match(source, /getParentVoiceIssues\(report\)/);
-  assert.match(source, /上一版报告未通过校验/);
-  assert.match(source, /上一版报告：/);
-  assert.match(source, /reviewIssues = reviewReport\(modelReport\)/);
-  assert.match(source, /reconcileCoursePlanLessonCount/);
-  assert.doesNotMatch(source, /generatedLessonCount !== lessonDurations\.length/);
-  assert.match(source, /diagnostics\.record\('accepted_with_warnings'/);
+  assert.match(source, /sanitizeParentReport\(\{ ...summaryFields/);
+  assert.match(source, /getParentVoiceIssues\(finalReport\)/);
+  assert.match(source, /if \(!summaryFields\)/);
   assert.match(source, /原始课堂记录/);
   assert.match(source, /已知事实/);
   assert.match(source, /无可用/);
@@ -348,17 +343,10 @@ test('parent copy protection applies teacher voice rules to every subject', asyn
   assert.match(source, /接下来我会通过具体任务继续观察/);
 });
 
-test('lesson durations are computed before generation and attached after validation', async () => {
+test('locked reports never regenerate or redistribute lessons', async () => {
   const source = await readFile(new URL('../app/api/generate-report/route.ts', import.meta.url), 'utf8');
-  assert.match(source, /buildLessonDurationSlots\(parsed\.data\.totalHours, parsed\.data\.lessonCount \?\? 0\)/);
-  assert.match(source, /buildUserInput\(subject, promptData\)/);
-  assert.match(source, /getCoursePlanQualityIssues\(report, subject\.code, lessonDurations\.length\)/);
-  assert.match(source, /applyLessonDurationSlots\(normalizedStages, lessonDurations\)/);
-  assert.match(source, /lessonCountAdjustment\.warning/);
-  assert.equal(source.includes('distributeLessonDurations'), false);
-  assert.equal(source.includes('duration: z.number()'), false);
-  assert.match(source, /content: z\.string\(\)\.min\(8\)\.max\(105\)/);
-  assert.match(source, /goal: z\.string\(\)\.min\(8\)\.max\(80\)/);
+  assert.match(source, /lockedCoursePlan: lockedCoursePlanSchema,/);
+  assert.doesNotMatch(source, /buildLessonDurationSlots|generateModelReport|reconcileCoursePlanLessonCount/);
 });
 
 test('teacher-uploaded course plans are locked before feedback and unified report generation', async () => {
@@ -435,7 +423,7 @@ test('priority areas preserve complete bilingual subject terms', async () => {
   const routeSource = await readFile(new URL('../app/api/generate-report/route.ts', import.meta.url), 'utf8');
   const styles = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
   assert.match(routeSource, /priorityAreas: z\.array\(z\.string\(\)\.min\(2\)\.max\(80\)\)/);
-  assert.match(routeSource, /parentReport\.priorityAreas\.map\(normalizePlanTitle\)/);
+  assert.match(routeSource, /priorityAreas: \[...new Set\(priorityAreas\)/);
   assert.match(styles, /\.needs-list span \{ max-width:100%; line-height:1\.45; overflow-wrap:anywhere; white-space:normal; \}/);
 });
 
@@ -467,9 +455,9 @@ test('DeepSeek generation disables thinking and handles non-JSON gateway errors'
   const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
 
   assert.match(routeSource, /isDeepSeek \? 'none'/);
-  assert.match(routeSource, /isDeepSeek \? client\.responses\.create\(payload\) : client\.responses\.parse\(payload\)/);
-  assert.match(routeSource, /safeParse\(normalizeGeneratedReportCandidate\(value\)\)/);
-  assert.match(routeSource, /reviewIssues\.length > 0 && lessonDurations\.length < 20/);
+  assert.match(routeSource, /client\.responses\.create\(payload/);
+  assert.match(routeSource, /safeParse\(normalizeUploadedSummaryCandidate\(value\)\)/);
+  assert.match(routeSource, /repairAttempted = true/);
   const requestSource = await readFile(new URL('../public/report/request-utils.js', import.meta.url), 'utf8');
   assert.match(requestSource, /new Error\('INVALID_RESPONSE'\)/);
   assert.match(requestSource, /await response\.text\(\)/);

@@ -5,6 +5,15 @@ import { useRouter } from 'next/navigation';
 import { ChangePasswordDialog } from '@/components/ChangePasswordDialog';
 import { teacherProfileSchema, formatTeacherValidationErrors, type TeacherFieldError } from '@/lib/teachers/profile-validation';
 
+function managementMessage(status: number, message: unknown, fallback: string) {
+  if (status === 401) return '登录已过期。请保留当前页面，在新窗口重新登录后再试。';
+  if (status === 403) return '当前账号没有师资管理权限，请切换至管理账号。';
+  if (status === 429) return '操作较频繁，请等待 1 分钟后再试。';
+  if (status === 503) return '师资管理服务暂不可用，请保留资料并联系管理员检查服务配置。';
+  if (status === 413) return '上传内容过大，请压缩图片后重新上传。';
+  return typeof message === 'string' && /[\u4e00-\u9fff]/.test(message) ? message : fallback;
+}
+
 type Teacher = {
   id: string;
   username: string;
@@ -57,11 +66,16 @@ export function ManagementDashboard({ username }: { username: string }) {
 
   async function loadTeachers() {
     setLoading(true);
-    const response = await fetch('/api/management/teachers');
-    const result = await response.json();
-    if (!response.ok) setError(result.error || '老师列表读取失败。');
-    else setTeachers(result.teachers || []);
-    setLoading(false);
+    try {
+      const response = await fetch('/api/management/teachers', { signal: AbortSignal.timeout(20000) });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(result?.teachers)) setError(managementMessage(response.status, result?.error, '未能读取老师列表，请稍后刷新页面。'));
+      else setTeachers(result.teachers);
+    } catch {
+      setError('未能连接师资管理服务，请检查网络后刷新页面。');
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => { void loadTeachers(); }, []);
@@ -188,9 +202,9 @@ export function ManagementDashboard({ username }: { username: string }) {
       try {
         result = responseText ? JSON.parse(responseText) : {};
       } catch {
-        result = { error: response.status === 413 ? '图片体积超过上传服务限制，请压缩后重试。' : `上传服务返回异常（HTTP ${response.status}）。` };
+        result = { error: response.status === 413 ? '图片体积超过上传服务限制，请压缩后重试。' : '图片上传服务未响应，请稍后重新选择图片。' };
       }
-      if (!response.ok || !result.path) throw new Error(result.error || '图片上传失败。');
+      if (!response.ok || !result.path) throw new Error(managementMessage(response.status, result.error, '图片未能上传，请稍后重新选择图片。'));
       const nextTeacher = { ...selected, [kind === 'photo' ? 'photoPath' : 'qrPath']: result.path, [kind === 'photo' ? 'photoUrl' : 'qrUrl']: result.url };
       setSelected(nextTeacher);
       setTeachers((current) => current.map((teacher) => teacher.id === selected.id ? nextTeacher : teacher));
@@ -198,7 +212,7 @@ export function ManagementDashboard({ username }: { username: string }) {
     } catch (uploadError) {
       setError(uploadError instanceof DOMException && uploadError.name === 'AbortError'
         ? '图片上传超时，请检查网络后重试。'
-        : uploadError instanceof Error ? uploadError.message : '图片上传失败，请稍后重试。');
+        : uploadError instanceof Error ? managementMessage(0, uploadError.message, '未收到上传结果，请检查网络并核对图片后重试。') : '请检查网络后重新上传图片。');
     } finally {
       window.clearTimeout(timeoutId);
       setUploading(null);
@@ -216,14 +230,22 @@ export function ManagementDashboard({ username }: { username: string }) {
       return;
     }
     setFieldErrors([]);
-    const response = await fetch('/api/management/teachers', { method: creating ? 'POST' : 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(creating ? { ...payload, username: form.username, password: form.password } : { ...payload, teacherId: selected?.id, active: selected?.active ?? true }) });
-    const result = await response.json();
+    let response;
+    let result;
+    try {
+      response = await fetch('/api/management/teachers', { signal: AbortSignal.timeout(30000), method: creating ? 'POST' : 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(creating ? { ...payload, username: form.username, password: form.password } : { ...payload, teacherId: selected?.id, active: selected?.active ?? true }) });
+      result = await response.json().catch(() => ({}));
+      if (response.ok && !Object.keys(result).length) throw new Error();
+    } catch {
+      setError('没有收到保存结果。请保留当前页面，在新窗口核对老师列表，确认未保存后再提交。');
+      return;
+    }
     if (!response.ok) {
       if (Array.isArray(result.fieldErrors) && result.fieldErrors.length) {
         showFieldErrors(result.fieldErrors);
         return;
       }
-      setError(result.error || '保存失败。');
+      setError(managementMessage(response.status, result.error, '请保留资料，核对老师列表后再提交。'));
       return;
     }
     setMessage(creating ? `老师账号已创建。${form.password ? '' : '初始密码为 123456。'}` : '老师资料已更新。');
@@ -233,8 +255,13 @@ export function ManagementDashboard({ username }: { username: string }) {
 
   async function signOut() {
     const { createClient } = await import('@/lib/supabase/client');
-    await createClient().auth.signOut();
-    router.refresh();
+    try {
+      const { error } = await createClient().auth.signOut();
+      if (error) throw error;
+      router.refresh();
+    } catch {
+      setError('未能确认退出登录，请检查网络后再次退出。');
+    }
   }
 
   return (

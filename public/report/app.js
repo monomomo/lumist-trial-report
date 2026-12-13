@@ -102,6 +102,8 @@ let activeSubjectOptionIndex = -1;
 let subjectSelectionConfirmed = true;
 let generationChecklistResolver = null;
 let planningSource = 'ai';
+let manualPlanningFields = new Set();
+let feedbackRevision = 0;
 let uploadedCoursePlan = null;
 let uploadedCoursePlanConfirmed = false;
 let selectedCoursePlanFile = null;
@@ -121,6 +123,10 @@ const GENERATION_CHECKPOINT_STORAGE_KEY = 'lumist-report-generation-checkpoint-v
 function showWorkflowError(element, error, operation, progress = '') {
   error.requestId ||= globalThis.crypto?.randomUUID?.() || `support-${Date.now().toString(36)}`;
   const message = getWorkflowError(error, { operation });
+  if (element.id === 'history-open-error' && message.actionId === 'history' && error.message !== 'REPORT_NOT_FOUND') {
+    message.actionId = '';
+    message.action = '请稍后点击该报告旁的“重试打开”，无需重新生成。';
+  }
   if (operation === 'export' && error.imageLabel) {
     message.reason = `${error.imageLabel}未能加载。导出已自动重试一次。`;
   }
@@ -378,6 +384,9 @@ function resetFormForTrackChange({ clearRecovery = true } = {}) {
   $('#target-score').value = '';
   $('#exam-date').value = '';
   $('#total-hours').value = '';
+  manualPlanningFields.clear();
+  feedbackRevision++;
+  $('#planning-review-hint').textContent = '';
   $('#planning-scenario').value = '';
   $('#include-exam-training').checked = false;
   $('#teacher-notes').value = '';
@@ -413,6 +422,10 @@ function resetFormForTrackChange({ clearRecovery = true } = {}) {
 }
 
 function applySubjectSelection(code, options = {}) {
+  if (code !== currentSubjectCode) {
+    feedbackRevision++;
+    $('#planning-review-hint').textContent = '';
+  }
   const selectedFocusAreas = getSelectedPlanningFocusAreas();
   const trackChanged = getSubjectTrack(currentSubjectCode) !== getSubjectTrack(code);
   if (trackChanged) resetFormForTrackChange(options);
@@ -1210,7 +1223,7 @@ async function saveReport({ automatic = false } = {}) {
   saveButton.textContent = '保存中…';
   try {
     const result = await requestReportJson('/api/reports', payload, { method: currentReportId ? 'PATCH' : 'POST', attempts: 1, timeoutMs: 30000 });
-    if (!result.saved) throw new Error('SYSTEM_NOT_CONFIGURED');
+    if (!result.saved) throw new Error(result.demo ? 'SYSTEM_NOT_CONFIGURED' : 'REPORT_SAVE_FAILED');
     if (result.id) currentReportId = result.id;
     reportStatus.textContent = '报告已保存';
     saveButton.textContent = '保存报告';
@@ -1301,6 +1314,7 @@ function collectFormDraft() {
     teacherNotes: $('#teacher-notes').value,
     parentConclusion: $('#parent-conclusion')?.value || '',
     schoolExams: schoolExams(),
+    manualPlanningFields: [...manualPlanningFields],
     feedback: feedbackInputs(),
     feedbackReviewed: reviewedFeedbackKey === JSON.stringify(feedbackInputs()),
   };
@@ -1331,7 +1345,7 @@ function applySavedFormData(data) {
   $('#current-score').value = String(data.currentScore || '');
   $('#target-score').value = String(data.targetScore || '');
   $('#total-hours').value = String(data.totalHours || '');
-  $('#planning-scenario').value = resolvePlanningScenario(data.planningScenario);
+  $('#planning-scenario').value = data.planningScenario ? resolvePlanningScenario(data.planningScenario) : '';
   $('#include-exam-training').checked = data.includeExamTraining === true;
   const languageAssessment = data.satEnglishAssessment && typeof data.satEnglishAssessment === 'object' ? data.satEnglishAssessment : {};
   $('#language-test-type').value = languageAssessment.testType || '';
@@ -1345,6 +1359,7 @@ function applySavedFormData(data) {
   if ($('#parent-conclusion')) $('#parent-conclusion').value = String(data.parentConclusion || '');
   $('#feedback-internal').value = data.feedback?.internal || '';
   $('#feedback-family').value = data.feedback?.family || '';
+  manualPlanningFields = new Set(Array.isArray(data.manualPlanningFields) ? data.manualPlanningFields : [data.totalHours && "hours", data.planningScenario && "scenario", data.planningFocusAreas?.length && "focus", data.includeExamTraining && "training"].filter(Boolean));
   reviewedFeedbackKey = data.feedbackReviewed ? JSON.stringify(feedbackInputs()) : '';
   renderPlanningFocusOptions(Array.isArray(data.planningFocusAreas) ? data.planningFocusAreas : []);
   if (subjectCode.startsWith('ap_')) {
@@ -1473,6 +1488,7 @@ function restoreAiModeDraft(draft) {
   $('#feedback-internal').value = data.feedback?.internal || '';
   $('#feedback-family').value = data.feedback?.family || '';
   $('#feedback-review-status').textContent = '';
+  manualPlanningFields = new Set(Array.isArray(data.manualPlanningFields) ? data.manualPlanningFields : [data.totalHours && "hours", data.planningScenario && "scenario", data.planningFocusAreas?.length && "focus", data.includeExamTraining && "training"].filter(Boolean));
   reviewedFeedbackKey = data.feedbackReviewed ? JSON.stringify(feedbackInputs()) : '';
   const languageAssessment = data.satEnglishAssessment && typeof data.satEnglishAssessment === 'object' ? data.satEnglishAssessment : {};
   $('#language-test-type').value = languageAssessment.testType || '';
@@ -1493,6 +1509,8 @@ function switchPlanningSource(value) {
     setPlanningSource(nextSource);
     return;
   }
+  feedbackRevision++;
+  $('#planning-review-hint').textContent = '';
   if (planningSource === 'ai' && nextSource === 'upload') {
     aiModeDraft = collectFormDraft();
     setPlanningSource('upload');
@@ -1582,8 +1600,19 @@ function collectUploadedCoursePlan() {
     })),
   }));
   const lessons = stages.flatMap((stage) => stage.lessons);
-  if (!stages.length || !lessons.length || lessons.some((lesson) => !Number.isInteger(lesson.duration * 2) || lesson.duration <= 0 || !lesson.theme)) {
-    throw new Error('请填写课程主题和时长（以 0.5 小时为单位）');
+  if (!stages.length || !lessons.length) throw new Error('请重新上传含有课程主题和课时的文件。');
+  for (const [i, stage] of stages.entries()) {
+    const section = document.querySelectorAll('[data-upload-stage]')[i];
+    if (!stage.title || !stage.lessons.length) {
+      section.querySelector('input').focus();
+      throw new Error('第 ' + (i + 1) + ' 阶段缺少名称或课程，请补齐阶段名称并确认原文件包含课程。');
+    }
+    for (const [j, lesson] of stage.lessons.entries()) {
+      if (lesson.theme && Number.isInteger(lesson.duration * 2) && lesson.duration > 0 && lesson.duration <= 60) continue;
+      const row = section.querySelectorAll('[data-upload-lesson]')[j];
+      row.querySelector(lesson.theme ? '[aria-label="课时时长"]' : '[aria-label="课程主题"]').focus();
+      throw new Error('第 ' + (i + 1) + ' 阶段第 ' + (j + 1) + ' 课：' + (lesson.theme ? '请按 0.5 小时递增填写时长，不能为 0。' : '请补充课程主题。'));
+    }
   }
   const totalHours = lessons.reduce((total, lesson) => total + lesson.duration, 0);
   if (lessons.length > 60 || totalHours < 2 || totalHours > 60) throw new Error('课程规划须为 1–60 节、总计 2–60 小时');
@@ -1860,6 +1889,16 @@ function validateGenerationInputs() {
     revealFormField($('#course-plan-upload-panel'));
     return false;
   }
+  if (planningSource === 'ai') {
+    const hours = Number($('#total-hours').value);
+    const field = !$('#planning-scenario').value ? 'planningScenario' : currentSubjectCode !== 'sat_math' &&
+      (!Number.isInteger(hours * 2) || hours < 2 || hours > 60) ? 'totalHours' : '';
+    if (field) {
+      const message = showWorkflowError(notice, Object.assign(new Error('INVALID_INPUT'), { issues: [{ path: field }] }), 'generate');
+      revealFormField($(message.focus));
+      return false;
+    }
+  }
   const currentScore = $('#current-score');
   const targetScore = $('#target-score');
   currentScore.setCustomValidity('');
@@ -1935,7 +1974,8 @@ async function loadHistoryReports() {
   try {
     const result = await requestReportJson('/api/reports', undefined, { method: 'GET', timeoutMs: 20000 });
     if (result.demo) throw new Error('SYSTEM_NOT_CONFIGURED');
-    if (!result.reports?.length) {
+    if (!Array.isArray(result.reports)) throw new Error('REPORT_LIST_FAILED');
+    if (!result.reports.length) {
       container.innerHTML = '<div class="history-empty">还没有保存过报告。生成报告后点击“保存报告”，这里就会出现历史记录。</div>';
       return;
     }
@@ -1979,6 +2019,8 @@ function displayHistoricalReport(record) {
   $('#feedback-review-status').textContent = '';
   $('#total-hours').value = record.course_plan?.totalHours || '';
   const savedPlanningContext = record.report_data?.planningContext || {};
+  manualPlanningFields = new Set(['scenario','hours','focus','training']);
+  $('#planning-review-hint').textContent = '';
   $('#planning-scenario').value = resolvePlanningScenario(savedPlanningContext.scenario);
   renderPlanningFocusOptions(savedPlanningContext.focusAreas || []);
   const savedLessons = record.course_plan?.stages?.flatMap((stage) => stage.lessons || []) || [];
@@ -2052,6 +2094,7 @@ async function generateAiReport({ source, formData, subjectCode, preserveCourseP
       lockedCoursePlan: cloneCoursePlan(preserveCoursePlan),
       planningSource: 'ai',
     });
+    if (!result.report?.coursePlan) throw new Error('INVALID_RESPONSE');
     return result.report;
   }
   if (source === 'upload') {
@@ -2061,6 +2104,7 @@ async function generateAiReport({ source, formData, subjectCode, preserveCourseP
       subjectCode,
       planningSource: 'upload',
     });
+    if (!result.report?.coursePlan) throw new Error('INVALID_RESPONSE');
     return result.report;
   }
   if (formData.lockedCoursePlan) throw new Error('AI_MODE_LOCKED_PLAN_FORBIDDEN');
@@ -2159,7 +2203,7 @@ async function retryGenerationStep(task, attempts, onAttempt = () => {}) {
       return await task();
     } catch (error) {
       lastError = error;
-      if (['NETWORK_ERROR', 'REQUEST_TIMEOUT'].includes(error.message) || [401, 403, 408, 429, 502, 503, 504].includes(error.status)) throw error;
+      if ([400,404,413].includes(error.status) || ['NETWORK_ERROR', 'REQUEST_TIMEOUT'].includes(error.message) || [401, 403, 408, 429, 502, 503, 504].includes(error.status)) throw error;
     }
   }
   throw lastError;
@@ -2220,6 +2264,58 @@ function restoreSchoolExams(data) {
 $('#add-school-exam').onclick = () => addSchoolExam();
 let reviewedFeedbackKey = '';
 
+function applyFeedbackPlanning(result) {
+  if (planningSource !== 'ai') return '课程规划以上传文件为准。';
+  const summary = [];
+  const missing = [];
+  const scenario = $('#planning-scenario');
+  const hours = $('#total-hours');
+  const training = $('#include-exam-training');
+  const math = currentSubjectCode === 'sat_math';
+  const fill = (name, apply) => {
+    if (!manualPlanningFields.has(name)) apply();
+  };
+  fill('scenario', () => {
+    scenario.value = Object.hasOwn(PLANNING_SCENARIOS, result.scenario) ? result.scenario : '';
+    scenario.setCustomValidity('');
+  });
+  fill('focus', () => renderPlanningFocusOptions(result.focus || []));
+  if (scenario.value) summary.push(PLANNING_SCENARIOS[scenario.value].label);
+  else missing.push('辅导场景');
+  if (!math) {
+    fill('hours', () => {
+      hours.value = result.totalHours ?? '';
+      hours.setCustomValidity('');
+    });
+    fill('training', () => { training.checked = result.examTraining === true; });
+    if (hours.value) summary.push(hours.value + ' 小时');
+    else missing.push('全程总课时');
+    if (training.checked) summary.push('含考试训练与模考');
+  } else if (Number(hours.value) < 2 || Number(hours.value) > 60 || !validateSatMathHours(collectSatMathHours(), hours.value).valid) {
+    missing.push('SAT 数学各领域课时');
+  }
+  const selected = getSelectedPlanningFocusAreas();
+  summary.push(...getPlanningFocusOptions(currentSubjectCode).filter(item => selected.includes(item.code)).map(item => item.label));
+  const message = (summary.length ? '请核对课程规划：' + summary.join('、') + '。' : '') +
+    (missing.length ? '请在“课程规划”补充：' + missing.join('、') + '。' : '');
+  $('#planning-review-hint').textContent = message;
+  document.dispatchEvent(new Event('change'));
+  return message;
+}
+
+function recordManualPlanning(event) {
+  const field = event.target.name === 'planning-focus' ? 'focus' : {
+    'planning-scenario': 'scenario', 'total-hours': 'hours', 'include-exam-training': 'training',
+  }[event.target.id];
+  if (field && planningSource === 'ai') {
+    manualPlanningFields.add(field);
+    $('#planning-review-hint').textContent = '';
+    if (reviewedFeedbackKey && reviewedFeedbackKey === JSON.stringify(feedbackInputs())) $('#feedback-review-status').textContent = '课程规划已手动修改，以当前表单为准。';
+  }
+}
+$('#report-form').addEventListener('input', recordManualPlanning);
+$('#report-form').addEventListener('change', recordManualPlanning);
+
 $('#manual-feedback').addEventListener('click', () => {
   reviewedFeedbackKey = JSON.stringify(feedbackInputs());
   $('#feedback-review-status').textContent = '已跳过识别，原反馈已保留。请在下方填写或核对课堂记录，再生成规划。';
@@ -2230,24 +2326,34 @@ $('#manual-feedback').addEventListener('click', () => {
 $('#review-feedback').addEventListener('click', async () => {
   const input = feedbackInputs();
   const key = JSON.stringify(input);
+  const revision = feedbackRevision;
   const status = $('#feedback-review-status');
   if (input.internal.length + input.family.length < 20) {
     status.textContent = '请粘贴至少 20 字的课堂反馈，可只用一份。';
     $('#feedback-internal').focus();
     return;
   }
+  for (const field of ['internal', 'family']) {
+    if (input[field].length > 6000) {
+      status.textContent = (field === 'internal' ? '内部群' : '学生群') + '反馈超过 6000 字，请去掉重复内容后重新识别。';
+      $('#feedback-' + field).focus();
+      return;
+    }
+  }
   const previousNotes = $('#teacher-notes').value;
   if (previousNotes.trim() && !window.confirm('识别结果将替换当前核对记录。是否继续？')) return;
   const button = $('#review-feedback');
   button.disabled = true;
+  status.classList.remove('error', 'workflow-error');
   status.textContent = '正在整理反馈…';
   $('#manual-feedback').disabled = true;
   try {
     const result = await requestReportJson('/api/review-feedback', input);
-    if (key !== JSON.stringify(feedbackInputs()) || previousNotes !== $('#teacher-notes').value) {
+    if (revision !== feedbackRevision || key !== JSON.stringify(feedbackInputs()) || previousNotes !== $('#teacher-notes').value) {
       status.textContent = '填写内容已变动，请重新识别。';
       return;
     }
+    if (typeof result.notes !== 'string' || !result.notes.trim() || !Array.isArray(result.schoolExams ?? [])) throw new Error('EMPTY_MODEL_OUTPUT');
     $('#teacher-notes').value = result.notes;
     const existingExams = new Set(schoolExams().map(exam => JSON.stringify(exam)));
     for (const exam of result.schoolExams || []) {
@@ -2255,14 +2361,12 @@ $('#review-feedback').addEventListener('click', async () => {
       if (!existingExams.has(key)) { addSchoolExam(exam); existingExams.add(key); }
     }
     reviewedFeedbackKey = key;
-    status.textContent = result.missing?.length
-      ? `请核对下方记录并补充：${result.missing.join('；')}`
-      : '识别完成。请核对下方记录，确认后生成规划。';
+    const planning = applyFeedbackPlanning(result);
+    status.textContent = ['已整理课堂记录，请核对。', planning, ...(result.missing || [])].join(' ');
     scheduleFormDraftSave();
     $('#teacher-notes').focus();
   } catch (error) {
-    const guidance = getWorkflowError(error).reason;
-    status.textContent = `${guidance}。原反馈仍在，请重新识别；也可直接在下方填写课堂记录。`;
+    showWorkflowError(status, error, 'feedback');
   } finally {
     $('#manual-feedback').disabled = false;
     button.disabled = false;
@@ -2363,6 +2467,7 @@ $('#report-form').addEventListener('submit', async (event) => {
 });
 document.querySelectorAll('[data-scenario-sample]').forEach((button) => button.addEventListener('click', () => {
   const scenario = resolvePlanningScenario(button.dataset.scenarioSample);
+  manualPlanningFields.add('scenario');
   $('#planning-scenario').value = scenario;
   $('#teacher-notes').value = getPlanningScenarioSample(scenario, currentSubjectCode);
   scheduleFormDraftSave();
@@ -2490,7 +2595,7 @@ $('#course-plan-upload-review').addEventListener('click', async (event) => {
     confirmUploadedCoursePlan(collectUploadedCoursePlan());
   } catch (error) {
     $('#course-plan-upload-status').className = 'course-plan-upload-status error';
-    $('#course-plan-upload-status').textContent = error.message;
+    $('#course-plan-upload-status').textContent = /^第 \d+ 阶段|^请重新上传含有|^课程规划须为/.test(error.message) ? error.message : '未能确认课程规划，请检查各阶段名称、课程主题和时长后重新确认。';
   }
 });
 $('#generation-checklist-modal').addEventListener('click', (event) => {

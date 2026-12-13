@@ -60,7 +60,9 @@ const server = createServer(async (request, response) => {
     const name = json.text.format.name;
     calls.push(name);
     let output;
-    if (name === 'trial_report_phase_plan') {
+    if (name === 'teacher_feedback_review') {
+      output = {notes:common.teacherNotes,missing:[],schoolExams:[],scenario:'synchronous',focus:['knowledge_foundation','experimental_inquiry','invalid'],totalHours:30,examTraining:null};
+    } else if (name === 'trial_report_phase_plan') {
       assert.match(json.input[0].content, /不返回 lessons/);
       assert.ok(!Object.hasOwn(json.text.format.schema.properties.stages.items.properties, 'lessons'));
       assert.doesNotMatch(json.input[1].content,/lessonCount|lessonDurations/);
@@ -103,6 +105,21 @@ try {
     import('../lib/course-plan-upload/schema.ts'),
     import('../lib/reports/schema.ts'),
   ]);
+  const { reviewTeacherFeedback, confirmedTotalHours } = await import('../lib/reports/batch-generation.ts');
+  assert.equal(confirmedTotalHours(['前期安排 4—6课时','本节课 1 小时'],6),null);
+  assert.equal(confirmedTotalHours(['总计 20 小时','总课时30小时'],30),null);
+  assert.equal(confirmedTotalHours(['总课时 25.5 小时'],25.5),25.5);
+  assert.equal(confirmedTotalHours(['每周两次，每次2小时'],2),null);
+  const reviewed = await reviewTeacherFeedback({subject:common.subjectCode, internal:'同步学习，总课时30小时，优先补齐基础。',family:common.teacherNotes});
+  assert.equal(reviewed.totalHours,30);
+  assert.deepEqual(reviewed.focus,['knowledge_foundation']);
+  assert.equal(calls.pop(),'teacher_feedback_review');
+  console.log('PASS: feedback extracts subject-specific planning and rejects ambiguous hours');
+  for (const operation of ['outline', 'stage']) {
+    assert.equal((await batch.POST(post({...common,operation,lessonCount:2}))).status,400);
+  }
+  assert.equal((await generate.POST(post({...common,lessonCount:2}))).status,400);
+  assert.deepEqual(calls, []);
   let result = await batch.POST(post({...common,operation:'plan'}));
   assert.equal(result.status, 200, JSON.stringify(await result.clone().json()));
   const planned = await result.json();
@@ -121,6 +138,11 @@ try {
   result = await batch.POST(post({...common,totalHours:5,subjectCode:'sat_math',targetScore:'750',satMathHours:{algebra:5,advanced_math:0,geometry_trigonometry:0,problem_solving_data_analysis:0,integrated_practice:0},operation:'plan'}));
   assert.equal(result.status,200,JSON.stringify(await result.clone().json()));
   assert.equal((await result.json()).coursePlan.stages[0].lessons[0].duration,5);
+  plannedHours = undefined;
+  result = await batch.POST(post({...common,operation:'plan'}));
+  const incomplete = await result.json();
+  assert.equal(incomplete.error,'MODEL_FIELDS_INVALID');
+  assert.equal(incomplete.issues[0].path,'stages.0.hours');
   plannedHours = 1;
   result = await batch.POST(post({...common,operation:'plan'}));
   assert.equal((await result.json()).error, 'PHASE_HOURS_MISMATCH');

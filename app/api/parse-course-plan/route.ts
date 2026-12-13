@@ -1,3 +1,4 @@
+import { classifyModelFailure } from '@/lib/reports/generation-failures';
 import OpenAI from 'openai';
 import { randomUUID } from 'node:crypto';
 import { zodTextFormat } from 'openai/helpers/zod';
@@ -32,9 +33,9 @@ export async function POST(request: Request) {
     const form = await request.formData();
     const file = form.get('file');
     const subjectCode = String(form.get('subjectCode') ?? '');
-    if (!(file instanceof File) || file.size === 0 || file.size > MAX_FILE_BYTES || !SUBJECT_CODES.includes(subjectCode as never)) {
-      return uploadFailure('INVALID_UPLOAD', 400);
-    }
+    if (!SUBJECT_CODES.includes(subjectCode as never)) return uploadFailure('UPLOAD_SUBJECT_REQUIRED', 400);
+    if (!(file instanceof File) || file.size === 0) return uploadFailure('UPLOAD_EMPTY', 400);
+    if (file.size > MAX_FILE_BYTES) return uploadFailure('UPLOAD_TOO_LARGE', 413);
     const subject = resolveSubject(subjectCode);
     const extractedText = await extractCoursePlanText(file);
     const isDeepSeek = process.env.OPENAI_BASE_URL?.includes('api.deepseek.com') === true;
@@ -65,6 +66,8 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ parsed: true, fileName: file.name, extraction, lockedPlan, warnings: [...new Set(warnings)], satReviewWarnings });
   } catch (error) {
+    const failure = classifyModelFailure(error);
+    if (error instanceof OpenAI.APIError) return uploadFailure(failure.code, failure.status);
     const code = error instanceof RangeError ? error.message : 'COURSE_PLAN_PARSE_FAILED';
     return uploadFailure(code, code === 'COURSE_PLAN_PARSE_FAILED' ? 502 : 400);
   }

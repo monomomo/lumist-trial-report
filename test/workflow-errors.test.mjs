@@ -1,3 +1,4 @@
+import { classifyModelFailure } from '../lib/reports/generation-failures.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getWorkflowError } from '../public/report/workflow-errors.js';
@@ -116,4 +117,28 @@ test('export waits for successfully loaded images but rejects broken and stalled
   eventual.naturalWidth = 100;
   eventual.dispatchEvent(new Event('load'));
   await pending;
+});
+
+test('model issues identify the affected stage without revealing raw data or blaming teacher input', () => {
+  const error = getWorkflowError({message:'MODEL_FIELDS_INVALID', issues:[{path:'stages.2.assessment.objective',code:'invalid_type'}]});
+  assert.match(error.reason,/第 3 阶段的学习目标/);
+  assert.equal(error.actionId,'generate');
+  assert.doesNotMatch(error.reason,/assessment|objective/);
+});
+
+test('provider failures stay distinct from expired teacher sessions', () => {
+  for (const [status, code] of [[401,'AI_SERVICE_NOT_CONFIGURED'],[429,'AI_RATE_LIMITED'],[502,'AI_GATEWAY_ERROR'],[504,'MODEL_TIMEOUT']]) {
+    const failure = classifyModelFailure({status});
+    assert.equal(failure.code,code);
+    assert.notEqual(getWorkflowError(failure).actionId,'login');
+  }
+  assert.equal(classifyModelFailure({name:'APIConnectionError'}).code,'MODEL_CONNECTION_FAILED');
+});
+
+test('recovery actions stay within feedback, upload and history workflows', () => {
+  assert.match(getWorkflowError({status:413,message:'INVALID_RESPONSE'},{operation:'upload'}).action,/工作表/);
+  assert.match(getWorkflowError(new Error('MODEL_TIMEOUT'),{operation:'upload'}).action,/重新解析/);
+  assert.match(getWorkflowError(new Error('MODEL_TRUNCATED'),{operation:'feedback'}).action,/手动填写/);
+  assert.match(getWorkflowError({status:504,message:'INVALID_RESPONSE'},{operation:'history'}).reason,/未能及时响应/);
+  assert.equal(getWorkflowError(new Error('MODEL_TRUNCATED')).actionId,'generate');
 });

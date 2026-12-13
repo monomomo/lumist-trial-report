@@ -36,12 +36,14 @@ export function RegisterForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role, displayName, username, password, inviteCode }),
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 429) throw new Error('注册操作频繁，请等待 1 分钟后再试。');
+      if (response.ok && !result.registered) throw new Error();
       if (!response.ok) throw new Error(result.error || '注册失败，请稍后重试。');
       setMessage(`注册成功，请使用账号 ${result.username} 返回登录。`);
       window.setTimeout(() => router.push('/'), 1000);
     } catch (registrationError) {
-      setError(registrationError instanceof Error ? registrationError.message : '注册失败，请稍后重试。');
+      setError(registrationError instanceof Error && /[\u4e00-\u9fff]/.test(registrationError.message) ? registrationError.message : '未收到注册结果，请检查网络后先尝试登录，避免重复注册。');
     } finally {
       setLoading(false);
     }

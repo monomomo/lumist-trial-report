@@ -128,12 +128,3 @@ export function buildLessonDurationSlots(totalHours, requestedLessonCount) {
     return units / 2;
   });
 }
-
-export function getLessonCountRange(totalHours) {
-  const hours = Number(totalHours);
-  if (!Number.isFinite(hours) || hours < 2 || hours > 60 || !Number.isInteger(hours * 2)) return null;
-  return {
-    minimum: Math.ceil(hours / 2),
-    maximum: Math.min(hours * 2, 60),
-  };
-}

@@ -59,7 +59,7 @@ await page.route('**/api/**', async (route) => {
     if (expireProfile) return route.fulfill({ status: 401, json: { error: 'UNAUTHORIZED' } });
     response = { accountId: 'mock-teacher', displayName: '测试老师' };
   }
-  else if (path === '/api/review-feedback') response = { notes: input.teacherNotes, missing: ['请核对已有阶段测成绩，未测时可安排初测。'] };
+  else if (path === '/api/review-feedback') response = { scenario:'intensive', totalHours:30, focus:['knowledge_foundation'], examTraining:true, notes: input.teacherNotes, missing: ['请核对已有阶段测成绩，未测时可安排初测。'] };
   else if (path === '/api/reports/reuse') {
     if (failReuse) return route.abort('failed');
     response = { id: reusableId };
@@ -623,6 +623,22 @@ try {
   await page.locator('#subject-search').fill('AP Calculus AB');
   await page.locator('[data-subject-code="ap_calculus_ab"]').click();
   await page.locator('#student-name').fill('上传流程测试');
+  await showFormModule('feedback');
+  await page.locator('#teacher-notes').fill('');
+  await page.locator('#feedback-internal').fill('建议冲刺，完整规划总课时30小时。需要模考和知识基础补习。');
+  await page.locator('#review-feedback').click();
+  await page.locator('#feedback-review-status').getByText(/30 小时/).waitFor();
+  assert.equal(await page.locator('#planning-scenario').inputValue(), 'intensive');
+  assert.equal(await page.locator('#total-hours').inputValue(), '30');
+  assert.equal(await page.locator('#include-exam-training').isChecked(), true);
+  assert.equal(await page.locator('[name="planning-focus"][value="knowledge_foundation"]').isChecked(), true);
+  await showFormModule('planning');
+  await page.locator('#total-hours').fill('25');
+  await showFormModule('feedback');
+  await page.locator('#teacher-notes').fill('');
+  await page.locator('#review-feedback').click();
+  await page.locator('#feedback-review-status').getByText(/25 小时/).waitFor();
+  console.log('PASS: feedback prefill respects manual changes');
   await showFormModule('planning');
   await page.locator('label:has([name="planning-source"][value="upload"])').click();
   await page.locator('#course-plan-file').setInputFiles(process.env.REPORT_TEST_XLSX || {
@@ -631,6 +647,11 @@ try {
   await page.locator('#course-plan-upload-status').getByText(/课程规划已确认：2 节，共 2 小时/).waitFor();
   await showFormModule('feedback');
   await page.locator('#teacher-notes').fill(input.teacherNotes);
+  await page.locator('#teacher-notes').fill('');
+  await page.locator('#feedback-family').fill(input.teacherNotes);
+  await page.locator('#review-feedback').click();
+  await page.locator('#feedback-review-status').getByText(/上传文件为准/).waitFor();
+  assert.equal(await page.locator('#total-hours').inputValue(), '2');
   const uploadedStart = requests.length;
   const savedUpload = page.waitForResponse(response => response.url().endsWith('/api/reports') && response.request().method() === 'POST');
   await submit();

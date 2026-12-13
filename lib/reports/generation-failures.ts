@@ -1,3 +1,14 @@
+export function classifyModelFailure(error: unknown) {
+  const { name, status } = (error ?? {}) as { name?: string; status?: number };
+  if (name === 'APIConnectionTimeoutError' || name === 'AbortError' || status === 408 || status === 504) return { code: 'MODEL_TIMEOUT', status: 504 };
+  if (name === 'APIConnectionError') return { code: 'MODEL_CONNECTION_FAILED', status: 502 };
+  if (status === 429) return { code: 'AI_RATE_LIMITED', status: 429 };
+  if (status && [401,403,404].includes(status)) return { code: 'AI_SERVICE_NOT_CONFIGURED', status: 503 };
+  if (status && status >= 500) return { code: 'AI_GATEWAY_ERROR', status: 502 };
+  if (name === 'SyntaxError' || name === 'ZodError') return { code: 'MODEL_FORMAT_INVALID', status: 502 };
+  return { code: 'AI_GENERATION_FAILED', status: 502 };
+}
+
 function firstIssue(issues: readonly unknown[]) {
   return issues.find((issue): issue is string => typeof issue === 'string' && issue.trim().length > 0)?.trim();
 }
@@ -6,7 +17,7 @@ export function getGenerationFailureDetails(errorCode: string, issues: readonly 
   const issue = firstIssue(issues);
   switch (errorCode) {
     case 'INVALID_INPUT':
-      return { reason: '填写的信息不完整或格式不正确。', suggestion: '请检查学生姓名、总课时、预计课次和至少 20 个字的课堂记录。' };
+      return { reason: '填写的信息不完整或格式不正确。', suggestion: '请检查学生姓名、总课时和至少 20 个字的课堂记录。' };
     case 'INVALID_SCORE':
       return { reason: '当前成绩或目标成绩不符合所选科目的分数范围。', suggestion: '请返回表单检查成绩，或暂时留空后重新生成。' };
     case 'INVALID_LESSON_COUNT':

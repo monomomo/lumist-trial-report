@@ -120,7 +120,7 @@
                     <div class="feedback-review">
                       <label class="textarea-label">内部群反馈<textarea id="feedback-internal" rows="4" maxlength="6000"></textarea></label>
                       <label class="textarea-label">学生群反馈<textarea id="feedback-family" rows="4" maxlength="6000"></textarea></label>
-                      <p>粘贴任意一份即可识别。核对后可直接补充课堂证据、课时或测评结果。</p>
+                      <p>可粘贴一份或两份反馈。AI 会整理课堂记录，并在 AI 主导模式下预填场景、侧重点和明确的总课时。</p>
                       <button type="button" class="secondary-btn" id="review-feedback">识别反馈</button>
                       <button type="button" class="text-btn" id="manual-feedback">跳过识别，手动填写课堂记录</button>
                       <div id="feedback-review-status" role="status"></div>
@@ -156,12 +156,13 @@
                     <label role="tab"><input type="radio" name="planning-source" value="ai" checked /><span><b>AI 主导生成</b><small>根据试听记录生成总结与课程规划</small></span></label>
                     <label role="tab"><input type="radio" name="planning-source" value="upload" /><span><b>老师上传已有规划</b><small>忠实整理文件并生成排版报告</small></span></label>
                   </div>
+                  <p id="planning-review-hint" class="ai-workflow-only" role="status"></p>
                   <div class="field-grid">
                     <label class="ai-workflow-only"
                       >辅导场景（必填）<select id="planning-scenario" required>
-                        <option value="" disabled>请选择辅导场景</option>
+                        <option value="" disabled selected>请选择辅导场景</option>
                         <option value="preview">预习</option>
-                        <option value="synchronous" selected>同步</option>
+                        <option value="synchronous">同步</option>
                         <option value="intensive">冲刺</option>
                       </select></label
                     >

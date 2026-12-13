@@ -119,7 +119,7 @@ test('upload API keeps files in memory and adds only summary and phase descripti
   assert.match(parseRoute, /normalizeUploadedPlanExtraction\(value\)/);
   assert.match(parseRoute, /getSatUploadedPlanWarnings\(subjectCode, extraction\)/);
   assert.doesNotMatch(parseRoute, /writeFile|putObject|storage\.from/);
-  assert.match(reportRoute, /lockedCoursePlan: lockedCoursePlanSchema\.optional\(\)/);
+  assert.match(reportRoute, /lockedCoursePlan: lockedCoursePlanSchema,/);
   assert.match(reportRoute, /buildLockedReportPrompt\(subject\.displayName\)/);
   assert.match(reportRoute, /buildLockedReportInput\(\{/);
   assert.match(reportRoute, /uploadedSummarySchema/);
