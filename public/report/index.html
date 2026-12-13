@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>路觅教育｜试听课报告生成器</title>
     <link rel="stylesheet" href="styles.css?v=compact-report-3" />
-    <link rel="stylesheet" href="paper-workspace.css?v=compact-report-1" />
+    <link rel="stylesheet" href="paper-workspace.css?v=draft-flow-1" />
   </head>
   <body>
     <div class="app-shell">
@@ -56,7 +56,6 @@
                     </div>
                   </div>
                   <div class="field-grid">
-                    <label>学生姓名<input id="student-name" required /></label>
                     <div class="subject-field">
                       <span class="label-text">课程科目</span>
                       <div class="subject-combobox" id="subject-combobox">
@@ -66,6 +65,7 @@
                       </div>
                       <select id="subject-select" hidden aria-hidden="true"></select>
                     </div>
+                    <label>学生姓名<input id="student-name" required /></label>
                     <label
                       ><span id="score-label-current"
                         >当前 SAT 数学成绩（可选）</span
@@ -118,18 +118,18 @@
                       </div>
                     </div>
                     <div class="feedback-review">
-                      <label class="textarea-label">内部群反馈<textarea id="feedback-internal" rows="4" maxlength="6000"></textarea></label>
-                      <label class="textarea-label">学生群反馈<textarea id="feedback-family" rows="4" maxlength="6000"></textarea></label>
-                      <p>可粘贴一份或两份反馈。AI 会整理课堂记录，并在 AI 主导模式下预填场景、侧重点和明确的总课时。</p>
-                      <button type="button" class="secondary-btn" id="review-feedback">识别反馈</button>
-                      <button type="button" class="text-btn" id="manual-feedback">跳过识别，手动填写课堂记录</button>
+                      <p>粘贴一份或两份群反馈，AI 会整理课堂记录，并提取课程规划建议。</p>
+                      <label class="textarea-label">内部群反馈<textarea id="feedback-internal" placeholder="粘贴发给销售的学情分析和辅导建议" rows="4" maxlength="6000"></textarea></label>
+                      <label class="textarea-label">学生群反馈<textarea id="feedback-family" placeholder="粘贴发给学生和家长的课后反馈" rows="4" maxlength="6000"></textarea></label>
+                      <button type="button" class="primary-btn" id="review-feedback">AI 识别反馈</button>
+                      <button type="button" class="text-btn" id="manual-feedback">手动填写课堂记录</button>
                       <div id="feedback-review-status" role="status"></div>
                       <div id="school-exams"></div>
                       <button type="button" class="secondary-btn" id="add-school-exam">＋ 添加校内考试（选填）</button>
                     </div>
                     <label class="textarea-label"
                       ><span id="teacher-notes-label">核对后的课堂记录</span><textarea id="teacher-notes"
-                        rows="9"
+                        rows="5"
                         minlength="20"
                         maxlength="6000"
                         required
@@ -584,6 +584,6 @@
         </div>
       </form>
     </dialog>
-    <script type="module" src="app.js?v=phase-plan-1"></script>
+    <script type="module" src="app.js?v=draft-flow-2"></script>
   </body>
 </html>

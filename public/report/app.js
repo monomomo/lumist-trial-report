@@ -1,4 +1,4 @@
-import { mountPaperWorkspace } from './paper-workspace.js?v=phase-plan-1';
+import { mountPaperWorkspace } from './paper-workspace.js?v=draft-flow-1';
 import { cloneCoursePlan, calculateTotalHours, validateCoursePlan, moveItem } from './course-plan-utils.js?v=phase-plan-1';
 import { SUBJECT_CODES, SUBJECT_CATALOG, resolveSubject, validateSubjectScores } from './catalog.js';
 import { createSubjectViewModel, normalizeTeacherProfile, buildFallbackReport, resolveTargetScore } from './report-domain.js';
@@ -379,7 +379,6 @@ function resetFormForTrackChange({ clearRecovery = true } = {}) {
     currentReportData = null;
     historicalTeacherProfile = null;
   }
-  $('#student-name').value = '';
   $('#current-score').value = '';
   $('#target-score').value = '';
   $('#exam-date').value = '';
@@ -393,6 +392,7 @@ function resetFormForTrackChange({ clearRecovery = true } = {}) {
   $('#feedback-internal').value = '';
   $('#feedback-family').value = '';
   $('#feedback-review-status').textContent = '';
+  if ($('#group-feedback')) $('#group-feedback').open = true;
   $('#language-test-type').value = '';
   $('#language-score-scale').value = 'new_1_6';
   $('#language-overall-score').value = '';
@@ -1488,6 +1488,7 @@ function restoreAiModeDraft(draft) {
   $('#feedback-internal').value = data.feedback?.internal || '';
   $('#feedback-family').value = data.feedback?.family || '';
   $('#feedback-review-status').textContent = '';
+  if ($('#group-feedback')) $('#group-feedback').open = true;
   manualPlanningFields = new Set(Array.isArray(data.manualPlanningFields) ? data.manualPlanningFields : [data.totalHours && "hours", data.planningScenario && "scenario", data.planningFocusAreas?.length && "focus", data.includeExamTraining && "training"].filter(Boolean));
   reviewedFeedbackKey = data.feedbackReviewed ? JSON.stringify(feedbackInputs()) : '';
   const languageAssessment = data.satEnglishAssessment && typeof data.satEnglishAssessment === 'object' ? data.satEnglishAssessment : {};
@@ -2017,6 +2018,7 @@ function displayHistoricalReport(record) {
   $('#feedback-internal').value = '';
   $('#feedback-family').value = '';
   $('#feedback-review-status').textContent = '';
+  if ($('#group-feedback')) $('#group-feedback').open = true;
   $('#total-hours').value = record.course_plan?.totalHours || '';
   const savedPlanningContext = record.report_data?.planningContext || {};
   manualPlanningFields = new Set(['scenario','hours','focus','training']);
@@ -2318,6 +2320,7 @@ $('#report-form').addEventListener('change', recordManualPlanning);
 
 $('#manual-feedback').addEventListener('click', () => {
   reviewedFeedbackKey = JSON.stringify(feedbackInputs());
+  $('#group-feedback').open = false;
   $('#feedback-review-status').textContent = '已跳过识别，原反馈已保留。请在下方填写或核对课堂记录，再生成规划。';
   scheduleFormDraftSave();
   $('#teacher-notes').focus();
@@ -2361,6 +2364,8 @@ $('#review-feedback').addEventListener('click', async () => {
       if (!existingExams.has(key)) { addSchoolExam(exam); existingExams.add(key); }
     }
     reviewedFeedbackKey = key;
+    $('#group-feedback').open = false;
+    if (result.schoolExams?.length) $('#school-exams').closest('details').open = true;
     const planning = applyFeedbackPlanning(result);
     status.textContent = ['已整理课堂记录，请核对。', planning, ...(result.missing || [])].join(' ');
     scheduleFormDraftSave();
@@ -2381,6 +2386,7 @@ $('#report-form').addEventListener('submit', async (event) => {
   const feedback = feedbackInputs();
   if ((feedback.internal || feedback.family) && reviewedFeedbackKey !== JSON.stringify(feedback)) {
     $('#feedback-review-status').textContent = '反馈尚未识别或已改动。请选择“识别反馈”，或跳过识别并手动填写课堂记录。';
+    $('#group-feedback').open = true;
     revealFormField($('#review-feedback'));
     $('#review-feedback').focus();
     return;

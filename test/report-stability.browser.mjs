@@ -107,7 +107,6 @@ async function showFormModule(module) {
   if (module === 'review') return;
   const paper = page.locator('.view.active .paper-rail');
   await paper.locator(`[data-paper-chapter="${module === 'planning' ? 'plan' : 'summary'}"]`).click();
-  if (module === 'student') await page.locator('#draft-student + details').evaluate(details => { details.open = true; });
   if (module === 'feedback') await page.locator('details:has(.feedback-review)').evaluate(details => { details.open = true; });
 }
 
@@ -188,6 +187,8 @@ try {
   await page.locator('#review-feedback').click();
   await page.locator('#feedback-review-status').getByText(/可安排初测/).waitFor();
   assert.equal(await page.locator('#teacher-notes').inputValue(), input.teacherNotes);
+  assert.equal(await page.locator('#group-feedback').evaluate(node => node.open), false);
+  await page.locator('#group-feedback summary').click();
   await page.locator('#feedback-family').fill(input.teacherNotes + '补充观察。');
   await requestGeneration();
   assert.match(await page.locator('#feedback-review-status').textContent(), /跳过识别/);
@@ -279,8 +280,10 @@ try {
   await mathInputs.nth(0).fill('');
   assert.match(await page.locator('#sat-math-hours-summary').textContent(), /填写全部/);
   await showFormModule('student');
+  await page.locator('#student-name').fill('切换科目测试');
   await page.locator('#subject-search').fill('AP Calculus AB');
   await page.locator('[data-subject-code="ap_calculus_ab"]').click();
+  assert.equal(await page.locator('#student-name').inputValue(), '切换科目测试');
   assert.equal(await page.locator('#total-hours').getAttribute('readonly'), null);
   assert.equal(await page.locator('#total-hours').inputValue(), '');
   assert.deepEqual(errors, []);

@@ -59,7 +59,9 @@ export function mountPaperWorkspace({
   function paper(heading, kicker, id) {
     const page = element('article', 'report-page draft-paper');
     page.id = id;
-    page.append($('.summary-page .report-brand-header').cloneNode(true), element('div', 'page-kicker', kicker), element('h2', '', heading));
+    const title = element('h2', 'draft-step', heading);
+    title.prepend(element('span', '', kicker));
+    page.append(title);
     return page;
   }
 
@@ -69,8 +71,8 @@ export function mountPaperWorkspace({
     return details;
   }
 
-  const summary = paper('试听课堂观察与学习建议', '01 / 学生信息与试听课总结', 'draft-summary');
-  const plan = paper('个性化课程规划', '02 / 课程规划', 'draft-plan');
+  const summary = paper('学生信息', '01', 'draft-summary');
+  const plan = paper('确认课程规划', '03', 'draft-plan');
   const student = $('#form-student');
   const feedback = $('#form-feedback');
   const planning = $('#form-planning');
@@ -78,9 +80,9 @@ export function mountPaperWorkspace({
   const studentGrid = student.querySelector('.field-grid');
   studentGrid.id = 'draft-student';
   studentGrid.classList.add('paper-student-grid');
-  const extraStudentFields = element('div', 'field-grid');
-  extraStudentFields.append($('#current-score').closest('label'), $('#exam-date').closest('label'), $('#sat-english-context'));
-  studentGrid.after(disclosure('当前成绩、考试日期与语言基础', extraStudentFields));
+  const feedbackTitle = element('h2', 'draft-step', '课堂反馈');
+  feedbackTitle.prepend(element('span', '', '02'));
+  feedback.prepend(feedbackTitle);
 
   const sourceNotes = $('#teacher-notes').closest('label');
   const conclusion = element('textarea', '');
@@ -94,11 +96,11 @@ export function mountPaperWorkspace({
   const schoolExams = element('div', '');
   schoolExams.append($('#school-exams'), $('#add-school-exam'));
   planning.querySelector('.generation-mode-tabs').after(disclosure('校内考试安排（选填）', schoolExams));
-  const feedbackImport = disclosure('推荐：从两份群反馈自动整理课堂记录', feedbackReview);
-  feedbackImport.classList.add('recommended-feedback-import');
+  const feedbackImport = disclosure('查看或修改原始群反馈', feedbackReview);
+  feedbackImport.id = 'group-feedback';
   feedbackImport.open = true;
-  sourceNotes.before(conclusion, feedbackImport);
-  sourceNotes.after(element('p', 'paper-help', '请核对自动整理结果，也可以直接补充或修改。AI 将根据这份课堂记录生成家长版试听总结。'));
+  sourceNotes.before(conclusion, feedbackImport, feedbackReview.querySelector('#feedback-review-status'));
+  sourceNotes.after(element('p', 'paper-help', '请核对课堂记录，再到第 3 步确认课程规划。'));
 
   const draftContent = $('.form-module-main');
   draftContent.prepend(summary, plan);
@@ -184,13 +186,14 @@ export function mountPaperWorkspace({
   }
 
   const draftNav = workspace($('#new-view'), $('.workspace'), [
-    ['summary', '试听总结', () => jump(summary)],
-    ['plan', '课程规划', () => jump(plan)],
+    ['summary', '01 学生信息', () => jump(summary)],
+    ['feedback', '02 课堂反馈', () => jump(feedback)],
+    ['plan', '03 确认课程规划', () => jump(plan)],
   ]);
   form.addEventListener('focusin', (event) => {
     const panel = event.target.closest('[data-form-panel]');
     if (panel && panel.dataset.formPanel !== 'review') {
-      (sourceSnapshot ? reportNav : draftNav).highlight(panel === planning ? 'plan' : 'summary');
+      (sourceSnapshot ? reportNav : draftNav).highlight(panel === planning ? 'plan' : panel === feedback && !sourceSnapshot ? 'feedback' : 'summary');
     }
   });
   $('#new-view .topbar').classList.add('paper-chrome');
@@ -480,7 +483,7 @@ export function mountPaperWorkspace({
       const nav = inDraft ? draftNav : reportNav;
       const marker = stickyOffset(view) + Math.min(innerHeight * 0.16, 115);
       const candidates = inDraft || sourceSnapshot
-        ? [[summary, 'summary'], [plan, 'plan']]
+        ? [[summary, 'summary'], ...(!sourceSnapshot ? [[feedback, 'feedback']] : []), [plan, 'plan']]
         : [...documentPages.querySelectorAll('.report-page')].map(page => [page, chapterForPage(page)]);
       const quality = $('#report-quality-notice');
       const qualityBounds = quality.getBoundingClientRect();

@@ -14,9 +14,9 @@ test('report app declares current report state before initialization', async () 
 test('group feedback review is the recommended classroom record entry', async () => {
   const source = await readFile(new URL('../public/report/paper-workspace.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /家长版试听结论（选填）/);
-  assert.match(source, /推荐：从两份群反馈自动整理课堂记录/);
+  assert.match(source, /查看或修改原始群反馈/);
   assert.match(source, /feedbackImport\.open = true/);
-  assert.ok(source.indexOf('sourceNotes.before(conclusion, feedbackImport)') < source.indexOf('sourceNotes.after'));
+  assert.match(source, /sourceNotes\.before\(conclusion, feedbackImport, feedbackReview\.querySelector\('#feedback-review-status'\)\)/);
 });
 
 test('stage shortcuts stay inside the course plan editor', async () => {
