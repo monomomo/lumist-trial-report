@@ -134,8 +134,8 @@ test('new report form starts with empty teacher inputs', async () => {
   }
   assert.match(source, /<textarea id="teacher-notes"[^>]*><\/textarea>/);
   assert.match(source, /id="planning-scenario"/);
-  assert.match(source, /id="lesson-count"/);
-  assert.match(source, /请根据实际授课安排独立填写/);
+  assert.doesNotMatch(source, /id="lesson-count"/);
+  assert.doesNotMatch(source, /请根据实际授课安排独立填写/);
   assert.match(source, /id="planning-focus-options"/);
   assert.match(source, /课程规划侧重点（选填，最多 3 项）/);
   assert.equal(source.match(/data-scenario-sample=/g)?.length, 3);
@@ -149,21 +149,18 @@ test('scenario samples follow the selected SAT or AP subject', async () => {
   assert.match(htmlSource, /id="scenario-sample-hint"/);
 });
 
-test('total hours and lesson count are entered independently', async () => {
+test('phase planning only asks for hours', async () => {
   const source = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /function suggestLessonCount/);
   assert.doesNotMatch(source, /\$\('#lesson-count'\)\.value = String\(range\.minimum\)/);
   assert.match(source, /element\.dataset\.workflowFocus = message\.focus \|\| ''/);
-  assert.match(source, /function clearResolvedLessonCountError\(\)[\s\S]*?notice\.dataset\.workflowFocus !== '#lesson-count'[\s\S]*?课时与课次已确认/);
-  assert.match(source, /\$\('#total-hours'\)\.addEventListener\('input', clearResolvedLessonCountError\)/);
-  assert.match(source, /\$\('#lesson-count'\)\.addEventListener\('input', clearResolvedLessonCountError\)/);
 });
 
 test('switching between SAT and AP clears every teacher-entered field', async () => {
   const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   assert.match(appSource, /getSubjectTrack\(currentSubjectCode\) !== getSubjectTrack\(code\)/);
   assert.match(appSource, /if \(trackChanged\) resetFormForTrackChange\(options\)/);
-  assert.match(appSource, /function resetFormForTrackChange\(\{ clearRecovery = true \} = \{\}\)[\s\S]*?currentReportId = null[\s\S]*?#student-name[\s\S]*?#current-score[\s\S]*?#target-score[\s\S]*?#total-hours[\s\S]*?#lesson-count[\s\S]*?#teacher-notes/);
+  assert.match(appSource, /function resetFormForTrackChange\(\{ clearRecovery = true \} = \{\}\)[\s\S]*?currentReportId = null[\s\S]*?#student-name[\s\S]*?#current-score[\s\S]*?#target-score[\s\S]*?#total-hours[\s\S]*?#teacher-notes/);
   assert.match(appSource, /#planning-scenario'\)\.value = ''/);
   assert.match(appSource, /renderPlanningFocusOptions\(\[\]\)[\s\S]*?renderSatMathHoursInputs\(\)/);
   assert.match(appSource, /#language-test-type[\s\S]*?#language-overall-score[\s\S]*?#language-reading-score[\s\S]*?#language-test-date/);
@@ -283,7 +280,7 @@ test('AI-led reports request a phase plan without generating detailed lessons', 
   assert.match(appSource, /operation: 'plan'/);
   assert.doesNotMatch(appSource, /operation: 'outline'|operation: 'stage'/);
   assert.match(generationSource, /只写阶段，不返回 lessons/);
-  assert.match(generationSource, /allocatePhaseSlots\(stages, context\.lessonDurations\)/);
+  assert.match(generationSource, /allocatePhaseHours\(stages\.map/);
   assert.match(generationSource, /AI 没有为课程阶段关联正确的 AP 考纲部分/);
   assert.doesNotMatch(appSource, /generateAiReport[\s\S]*reconcileCoursePlanLessonCount/);
 });
@@ -353,7 +350,7 @@ test('parent copy protection applies teacher voice rules to every subject', asyn
 
 test('lesson durations are computed before generation and attached after validation', async () => {
   const source = await readFile(new URL('../app/api/generate-report/route.ts', import.meta.url), 'utf8');
-  assert.match(source, /buildLessonDurationSlots\(parsed\.data\.totalHours, parsed\.data\.lessonCount\)/);
+  assert.match(source, /buildLessonDurationSlots\(parsed\.data\.totalHours, parsed\.data\.lessonCount \?\? 0\)/);
   assert.match(source, /buildUserInput\(subject, promptData\)/);
   assert.match(source, /getCoursePlanQualityIssues\(report, subject\.code, lessonDurations\.length\)/);
   assert.match(source, /applyLessonDurationSlots\(normalizedStages, lessonDurations\)/);

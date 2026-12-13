@@ -48,7 +48,7 @@ const lessonB = {sourceNumber:'2',duration:1.5,theme:'连接点判断',content:'
 const extraction = {title:'阶段测试 Excel',declaredLessonCount:2,declaredTotalHours:2,
   stages:[{title:'极限与连续性',description:'图像和分段函数',declaredLessonCount:2,declaredHours:2,lessons:[lessonA,lessonB]}],corrections:[],ambiguities:[]};
 const calls = [];
-let plannedCount = 2;
+let plannedHours = 2;
 let unitCode = 'calc_u1';
 let badUploadIndexes = false;
 const server = createServer(async (request, response) => {
@@ -63,8 +63,9 @@ const server = createServer(async (request, response) => {
     if (name === 'trial_report_phase_plan') {
       assert.match(json.input[0].content, /不返回 lessons/);
       assert.ok(!Object.hasOwn(json.text.format.schema.properties.stages.items.properties, 'lessons'));
+      assert.doesNotMatch(json.input[1].content,/lessonCount|lessonDurations/);
       output = { ...summary, rationale:'根据阶段测中对左右极限和函数值的判断表现调整复习重点。',
-        stages:[{title:'极限与连续性',description:'根据图像与分段函数判断连接点的连续性。',lessonCount:plannedCount,unitCodes:[unitCode],trainingKind:'knowledge',assessment}] };
+        stages:[{title:'极限与连续性',description:'根据图像与分段函数判断连接点的连续性。',hours:plannedHours,unitCodes:[JSON.parse(json.input[1].content).satAreas?.[0].code ?? unitCode],trainingKind:'knowledge',assessment}] };
     } else if (name === 'uploaded_course_plan') {
       assert.match(json.input[1].content, /\[工作表：.+\]/);
       output = extraction;
@@ -72,7 +73,7 @@ const server = createServer(async (request, response) => {
       output = summary;
     } else if (name === 'uploaded_plan_phase_summaries') {
       const stages = JSON.parse(json.input[1].content);
-      assert.equal(stages[0].hours, 2);
+      assert.ok([2,5].includes(stages[0].hours));
       assert.match(stages[0].topics[1], /分别求左右极限与函数值/);
       output = {phases:[{index:badUploadIndexes ? 1 : 0,description:'使用图像和分段函数判断连接点是否连续。',assessment}]};
     } else throw new Error(`Unexpected test schema: ${name}`);
@@ -91,7 +92,7 @@ process.env.OPENAI_API_KEY = 'local-placeholder';
 process.env.OPENAI_BASE_URL = `http://127.0.0.1:${server.address().port}/v1`;
 process.env.OPENAI_MODEL = 'test-model';
 
-const common = {subjectCode:'ap_calculus_ab',studentName:'流程测试',totalHours:2,lessonCount:2,currentScore:'',targetScore:'5',
+const common = {subjectCode:'ap_calculus_ab',studentName:'流程测试',totalHours:2,currentScore:'',targetScore:'5',
   examDate:'2027年5月',planningScenario:'synchronous',teacherNotes:'试听课上根据图像讨论左右极限及函数值，学生能读出变化趋势，后续需要练习分段函数在连接点的判断。'};
 const post = (payload) => new Request('http://localhost/test', {method:'POST',body:JSON.stringify(payload),headers:{'Content-Type':'application/json'}});
 try {
@@ -106,7 +107,7 @@ try {
   assert.equal(result.status, 200, JSON.stringify(await result.clone().json()));
   const planned = await result.json();
   assert.deepEqual(calls, ['trial_report_phase_plan']);
-  assert.deepEqual(planned.coursePlan.stages[0].lessons.map(lesson => lesson.duration), [1,1]);
+  assert.deepEqual(planned.coursePlan.stages[0].lessons.map(lesson => lesson.duration), [2]);
   assert.ok(planned.coursePlan.stages[0].lessons.every(lesson => !lesson.content && !lesson.goal && !lesson.difficulty));
   assert.equal(planned.coursePlan.stages[0].assessment.targetMasteryPercent, undefined);
   assert.ok(planned.coursePlan.stages[0].assessment.examWeight);
@@ -114,17 +115,23 @@ try {
     examDate:common.examDate,teacherNotes:common.teacherNotes,reportData:planned.summary,coursePlan:planned.coursePlan,
     salesFollowUp:{positive:'测试',urgent:'测试',angle:'测试',script:'测试'}});
   assert.equal(save.success, true, JSON.stringify(save.error?.issues));
-  plannedCount = 1;
+  plannedHours = 9.5;
+  result = await batch.POST(post({...common,totalHours:10,operation:'plan'}));
+  assert.equal((await result.json()).coursePlan.stages[0].lessons[0].duration,10);
+  result = await batch.POST(post({...common,totalHours:5,subjectCode:'sat_math',targetScore:'750',satMathHours:{algebra:5,advanced_math:0,geometry_trigonometry:0,problem_solving_data_analysis:0,integrated_practice:0},operation:'plan'}));
+  assert.equal(result.status,200,JSON.stringify(await result.clone().json()));
+  assert.equal((await result.json()).coursePlan.stages[0].lessons[0].duration,5);
+  plannedHours = 1;
   result = await batch.POST(post({...common,operation:'plan'}));
-  assert.equal((await result.json()).error, 'OUTLINE_LESSON_COUNT_MISMATCH');
-  plannedCount = 2;
+  assert.equal((await result.json()).error, 'PHASE_HOURS_MISMATCH');
+  plannedHours = 2;
   unitCode = 'chem_u1';
   result = await batch.POST(post({...common,operation:'plan'}));
   assert.equal((await result.json()).error, 'INVALID_UNIT_CODE');
   unitCode = 'calc_u1';
   result = await batch.POST(post({...common,operation:'plan',includeExamTraining:true}));
   assert.equal((await result.json()).error, 'EXAM_TRAINING_LESSON_COUNT_MISMATCH');
-  console.log('PASS: AI endpoint uses a single phase response and rejects wrong counts, wrong syllabus and insufficient exam training');
+  console.log('PASS: AI endpoint uses a single phase response and rejects wrong hours, wrong syllabus and insufficient exam training');
 
   let lockedCoursePlan = buildLockedPlan(extraction);
   if (process.env.REPORT_TEST_XLSX) {
@@ -138,6 +145,14 @@ try {
     lockedCoursePlan = parsed.lockedPlan;
     console.log('PASS: actual XLSX bytes reached the upload extractor and produced a validated locked plan using the local model fixture');
   }
+  const extended = structuredClone(lockedCoursePlan);
+  extended.stages[0].lessons[1].duration = 4.5;
+  extended.totalHours = 5;
+  const longUpload = await generate.POST(post({...common,totalHours:5,planningSource:'upload',lockedCoursePlan:extended}));
+  assert.equal(longUpload.status,200,JSON.stringify(await longUpload.clone().json()));
+  const longStage = (await longUpload.json()).report.coursePlan.stages[0];
+  assert.deepEqual(longStage.lessons,extended.stages[0].lessons);
+  assert.ok(longStage.parentDescription);
   const uploaded = await generate.POST(post({...common,planningSource:'upload',lockedCoursePlan}));
   assert.equal(uploaded.status, 200, JSON.stringify(await uploaded.clone().json()));
   const report = (await uploaded.json()).report;

@@ -250,7 +250,7 @@ try {
   assert.equal(await page.locator('#ap-exam-date').inputValue(), input.examDate);
   await showFormModule('planning');
   await page.locator('#total-hours').fill('2');
-  await page.locator('#lesson-count').fill('2');
+  assert.equal(await page.locator('#lesson-count').count(), 0);
   await page.locator('#planning-scenario').evaluate((element) => {
     element.value = 'synchronous';
     element.dispatchEvent(new Event('change', { bubbles: true }));
@@ -269,13 +269,13 @@ try {
   await page.locator('[data-subject-code="sat_math"]').click();
   assert.equal(await page.locator('#total-hours').getAttribute('readonly'), '');
   await showFormModule('planning');
-  await page.locator('#lesson-count').fill('11');
+  assert.equal(await page.locator('#lesson-count').count(), 0);
   const mathInputs = page.locator('[data-sat-math-hours]');
   for (const [index, hours] of [5, 6, 3, 4, 2].entries()) await mathInputs.nth(index).fill(String(hours));
   assert.equal(await page.locator('#total-hours').inputValue(), '20');
   await mathInputs.nth(0).fill('5.5');
   assert.equal(await page.locator('#total-hours').inputValue(), '20.5');
-  assert.equal(await page.locator('#lesson-count').inputValue(), '11');
+  assert.equal(await page.locator('#lesson-count').count(), 0);
   await mathInputs.nth(0).fill('');
   assert.match(await page.locator('#sat-math-hours-summary').textContent(), /填写全部/);
   await showFormModule('student');
@@ -284,14 +284,14 @@ try {
   assert.equal(await page.locator('#total-hours').getAttribute('readonly'), null);
   assert.equal(await page.locator('#total-hours').inputValue(), '');
   assert.deepEqual(errors, []);
-  console.log('PASS: SAT Math automatically sums area hours, preserves independent lesson counts and restores AP manual entry');
+  console.log('PASS: SAT Math automatically sums area hours, omits lesson counts and restores AP manual entry');
   failReuse = true;
   await page.locator('#student-name').fill(input.studentName);
   await page.locator('#current-score').fill('3');
   await page.locator('#target-score').fill('5');
   await showFormModule('planning');
   await page.locator('#total-hours').fill('2');
-  await page.locator('#lesson-count').fill('2');
+  assert.equal(await page.locator('#lesson-count').count(), 0);
   await page.locator('#planning-scenario').evaluate((element) => { element.value = 'synchronous'; element.dispatchEvent(new Event('change', { bubbles: true })); });
   await showFormModule('feedback');
   await page.locator('#teacher-notes').fill(input.teacherNotes);

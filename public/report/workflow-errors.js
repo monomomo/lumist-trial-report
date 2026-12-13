@@ -5,7 +5,7 @@ const INPUT_FIELDS = {
   targetScore: ['目标成绩', '#target-score', '请检查目标成绩，且目标不能低于当前成绩；不确定时可以留空。'],
   examDate: ['考试日期', '#exam-date', '请检查考试日期后重试。'],
   totalHours: ['总课时', '#total-hours', '总课时须为 2–60 小时，支持 0.5 小时；SAT 数学请调整下方各领域课时。'],
-  lessonCount: ['预计课次', '#lesson-count', '请调整预计课次，使每次课能安排为 0.5–2 小时；总课时和课次需要分别确认。'],
+  lessonCount: ['课程规划', '#total-hours', '请核对课程规划与总课时。'],
   planningScenario: ['辅导场景', '#planning-scenario', '请选择预习、同步或冲刺。'],
   planningFocusAreas: ['课程侧重点', '#planning-focus-options', '请重新选择当前科目的课程侧重点，最多 3 项。'],
   subjectCode: ['课程科目', '#subject-search', '请在科目下拉列表中重新选择本次课程。'],
@@ -21,6 +21,7 @@ const ERRORS = {
   AI_GATEWAY_ERROR: ['生成服务暂时无法连接', '请稍后重试，不需要改写课堂记录。', 'service'],
   AI_GENERATION_FAILED: ['AI 本次没有完成报告', '请点击“继续生成”重试，不需要为了这个错误修改课堂记录。', 'model'],
   EMPTY_MODEL_OUTPUT: ['AI 本次没有返回完整内容', '请点击“继续生成”；若仍失败，等待 1 分钟后再试，无需改写课堂记录。', 'model'],
+  PHASE_HOURS_MISMATCH: ['AI 分配的阶段时长与总课时不一致', '请点击“继续生成”重新分配，无需修改课堂记录。', 'model'],
   OUTLINE_LESSON_COUNT_MISMATCH: ['AI 生成的阶段安排与要求的课次不一致', '请点击“继续生成”，由系统重新整理；不需要调整正确填写的课次。', 'model'],
   OUTLINE_STAGE_COUNT_MISMATCH: ['AI 生成的阶段数超过上限', '请点击“继续生成”，让系统重新整理阶段；不需要修改课堂记录。', 'model'],
   STAGE_LESSON_COUNT_MISMATCH: ['AI 返回的课程数量不完整', '请点击“继续生成”，系统会重新处理未完成的内容。', 'model'],
@@ -78,7 +79,7 @@ export function getWorkflowError(error = {}, { operation = 'generate' } = {}) {
     const path = String(error.issues?.[0]?.path || '');
     const lesson = path.match(/^coursePlan\.stages\.(\d+)\.lessons\.(\d+)\.([A-Za-z]+)/);
     if (lesson) {
-      const field = { duration: ['时长', '请使用 0.5、1、1.5 或 2 小时'], theme: ['课程主题', '请填写课程主题，最多 120 字'], content: ['授课内容', '请将授课内容控制在 4000 字以内'], difficulty: ['重难点', '请将重难点控制在 180 字以内'], goal: ['教学目标', '请将教学目标控制在 180 字以内'] }[lesson[3]];
+      const field = { duration: ['时长', '请以 0.5 小时为单位填写时长'], theme: ['课程主题', '请填写课程主题，最多 120 字'], content: ['授课内容', '请将授课内容控制在 4000 字以内'], difficulty: ['重难点', '请将重难点控制在 180 字以内'], goal: ['教学目标', '请将教学目标控制在 180 字以内'] }[lesson[3]];
       if (field) return { title: '报告尚未保存', reason: `第 ${Number(lesson[1]) + 1} 阶段第 ${Number(lesson[2]) + 1} 课的${field[0]}未通过检查。`, action: `${field[1]}，然后重新保存，无需重新生成。`, category: 'save', actionId: 'edit-plan' };
     }
     const spec = INPUT_FIELDS[path.split('.')[0]];

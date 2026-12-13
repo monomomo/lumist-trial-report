@@ -7,29 +7,26 @@ export const phaseStageStorageShape = {
   trainingKind: trainingKindSchema.optional(),
 };
 
-export function allocatePhaseSlots<T extends {
+export function allocatePhaseHours<T extends {
   title: string;
-  description: string;
   unitCodes: string[];
-  lessonCount: number;
+  hours: number;
   trainingKind: z.infer<typeof trainingKindSchema>;
-}>(stages: readonly T[], durations: readonly number[]) {
-  if (stages.some(stage => !Number.isInteger(stage.lessonCount) || stage.lessonCount < 1)
-    || stages.reduce((sum, stage) => sum + stage.lessonCount, 0) !== durations.length) return null;
-  let cursor = 0;
-  return stages.map(({ lessonCount, unitCodes, ...stage }) => {
-    const startIndex = cursor;
-    cursor += lessonCount;
-    const lessons = durations.slice(startIndex, cursor).map(duration => ({
-      duration,
-      theme: stage.title,
-      unitCodes: [...unitCodes],
-      content: '',
-      goal: '',
-      difficulty: '',
-    }));
-    return { stage: { ...stage, lessons }, startIndex, hours: lessons.reduce((sum, lesson) => sum + lesson.duration, 0) };
-  });
+}>(stages: readonly T[], totalHours: number, allowAdjustment: boolean) {
+  const hours = stages.map(stage => stage.hours);
+  const delta = totalHours - hours.reduce((sum, value) => sum + value, 0);
+  if (delta) {
+    if (!allowAdjustment || Math.abs(delta) > Math.min(1, totalHours * 0.05)) return null;
+    const candidates = stages.map((stage, index) => ({ stage, index }))
+      .filter(({ stage }) => stage.trainingKind === 'knowledge' && stage.hours + delta >= 0.5)
+      .sort((a, b) => b.stage.hours - a.stage.hours);
+    if (!candidates.length) return null;
+    hours[candidates[0].index] += delta;
+  }
+  return stages.map(({ hours: requested, unitCodes, ...stage }, index) => ({
+    ...stage,
+    lessons: [{ duration: hours[index], theme: stage.title, unitCodes, content: '', goal: '', difficulty: '' }],
+  }));
 }
 
 export function buildUploadedPhaseEvidence(stage: {

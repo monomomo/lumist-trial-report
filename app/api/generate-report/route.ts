@@ -74,7 +74,7 @@ const requestSchema = z.object({
   targetScore: z.string().trim().max(30).optional().default(''),
   examDate: z.string().trim().max(50).optional().default(''),
   totalHours: z.coerce.number().min(2).max(60).multipleOf(0.5),
-  lessonCount: z.coerce.number().int().min(1).max(60),
+  lessonCount: z.coerce.number().int().min(1).max(60).optional(),
   planningScenario: z.enum(PLANNING_SCENARIO_CODES as [string, ...string[]]),
   planningFocusAreas: z.array(z.enum(PLANNING_FOCUS_AREA_CODES as [string, ...string[]])).max(3).optional().default([]),
   includeExamTraining: z.boolean().optional().default(false),
@@ -378,13 +378,16 @@ export async function POST(request: Request) {
     }
     let lessonDurations;
     try {
-      lessonDurations = buildLessonDurationSlots(parsed.data.totalHours, parsed.data.lessonCount);
+      lessonDurations = parsed.data.lockedCoursePlan
+        ? parsed.data.lockedCoursePlan.stages.flatMap(stage => stage.lessons.map(lesson => lesson.duration))
+        : buildLessonDurationSlots(parsed.data.totalHours, parsed.data.lessonCount ?? 0);
     } catch {
       return failureResponse('INVALID_LESSON_COUNT', 400);
     }
     lessonCount = lessonDurations.length;
     const promptData = {
       ...parsed.data,
+      lessonCount,
       targetScore,
       planningFocusAreas,
       lessonDurations,
@@ -405,7 +408,7 @@ export async function POST(request: Request) {
       const lockedCoursePlan = parsed.data.lockedCoursePlan;
       const isUpload = parsed.data.planningSource !== 'ai';
       const lockedLessons = lockedCoursePlan.stages.flatMap((item) => item.lessons);
-      if (lockedLessons.length !== lessonDurations.length || Math.abs(lockedCoursePlan.totalHours - parsed.data.totalHours) > 0.001) {
+      if ((isUpload && parsed.data.lessonCount !== undefined && lockedLessons.length !== parsed.data.lessonCount) || Math.abs(lockedCoursePlan.totalHours - parsed.data.totalHours) > 0.001) {
         return failureResponse('LOCKED_PLAN_MISMATCH', 400);
       }
       const reportCoursePlan = {
@@ -521,7 +524,7 @@ export async function POST(request: Request) {
           salesFollowUp,
           planningContext: {
             scenario: parsed.data.planningScenario,
-            lessonCount: parsed.data.lessonCount,
+            ...(isUpload ? { lessonCount: lockedLessons.length } : {}),
             focusAreas: planningFocusAreas,
             ...(parsed.data.satEnglishAssessment ? { satEnglishAssessment: parsed.data.satEnglishAssessment } : {}),
             ...(parsed.data.satMathHours ? { satMathHours: parsed.data.satMathHours } : {}),

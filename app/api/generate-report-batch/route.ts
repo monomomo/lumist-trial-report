@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     const result = parsed.data.operation === 'plan' ? await generatePhasePlan(parsed.data)
       : parsed.data.operation === 'outline' ? await generateReportOutline(parsed.data) : await generateReportStage(parsed.data);
     stage = 'response_assembly';
-    diagnostics.record('succeeded', { stage, subjectCode: parsed.data.subjectCode, lessonCount: parsed.data.lessonCount });
+    diagnostics.record('succeeded', { stage, subjectCode: parsed.data.subjectCode, lessonCount: parsed.data.operation === 'plan' ? undefined : parsed.data.lessonCount });
     return NextResponse.json({ ...result, requestId: diagnostics.requestId }, { headers: { 'x-request-id': diagnostics.requestId } });
   } catch (error) {
     if (error instanceof GenerationRequestError) return fail(error.code, error.status, error.reason, [], error.suggestion);

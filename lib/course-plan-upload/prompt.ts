@@ -14,7 +14,7 @@ export function buildCoursePlanExtractionPrompt(subjectName: string) {
 - 表格中的每一条课程记录都必须提取，不能因内容相似而省略。
 - declaredLessonCount 和 declaredHours 只记录文件明确声明的数字，不能自行计算。
 - 无法确定阶段、课次边界或时长时保留最忠实的结构，并在 ambiguities 中说明。
-- duration 统一为小时，只允许 0.5、1、1.5、2；其他时长返回 null 并标记 ambiguities。`;
+- duration 统一为小时，允许 0.5 至 60（以 0.5 为单位），完整保留原时长；其他时长返回 null 并标记 ambiguities。`;
 }
 
 export function buildCoursePlanExtractionInput(fileName: string, extractedText: string) {

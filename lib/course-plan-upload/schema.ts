@@ -5,7 +5,7 @@ import { phaseStageStorageShape } from '../reports/phase-planning.ts';
 
 export const uploadedLessonSchema = z.object({
   sourceNumber: z.string().trim().max(30).nullable(),
-  duration: z.number().min(0.5).max(2).multipleOf(0.5).nullable(),
+  duration: z.number().min(0.5).max(60).multipleOf(0.5).nullable(),
   theme: z.string().trim().min(1).max(4000),
   content: z.string().trim().max(4000),
   sourceText: z.string().trim().min(1).max(5000),
@@ -37,7 +37,7 @@ export const uploadedPlanExtractionSchema = z.object({
 
 export const lockedLessonSchema = z.object({
   id: z.uuid().optional(),
-  duration: z.union([z.literal(0.5), z.literal(1), z.literal(1.5), z.literal(2)]),
+  duration: z.number().min(0.5).max(60).multipleOf(0.5),
   theme: z.string().trim().min(1).max(120),
   content: z.string().trim().max(4000),
   difficulty: z.string().trim().max(180).default(''),
@@ -141,7 +141,7 @@ export function buildLockedPlan(extraction: UploadedPlanExtraction) {
     title: stage.title,
     description: stage.description,
     lessons: stage.lessons.map((lesson) => ({
-      duration: lesson.duration as 0.5 | 1 | 1.5 | 2,
+      duration: lesson.duration as number,
       theme: lesson.theme,
       content: lesson.content,
       difficulty: '',

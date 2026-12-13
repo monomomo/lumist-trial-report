@@ -6,7 +6,7 @@ import { stageUnitLabel } from './stage-unit-label.js';
 import { isSchoolFinal, schoolFinalPlacement } from './school-final.js';
 import { SUMMARY_FIELD_RULES, cloneReportSummary, validateReportSummary } from './summary-editor-utils.js';
 import { buildGenerationChecklist, buildReportQualityChecks, humanizeReportWarning } from './report-quality-utils.js';
-import { PLANNING_SCENARIOS, MAX_PLANNING_FOCUS_AREAS, getPlanningScenarioSample, getPlanningFocusOptions, normalizePlanningFocusAreas, resolvePlanningScenario, getLessonCountRange } from './planning-context.js';
+import { PLANNING_SCENARIOS, MAX_PLANNING_FOCUS_AREAS, getPlanningScenarioSample, getPlanningFocusOptions, normalizePlanningFocusAreas, resolvePlanningScenario } from './planning-context.js';
 import { detectInputConflicts } from './input-conflict-utils.js';
 import { FORM_DRAFT_TTL_MS, GENERATION_CHECKPOINT_TTL_MS, createExpiringRecord, readFreshRecord, createGenerationFingerprint } from './generation-recovery.js';
 import { SAT_MATH_AREA_CONFIG, createEmptySatMathHours, sumSatMathHours, validateSatEnglishAssessment, validateSatMathHours } from './sat-context.js';
@@ -194,8 +194,6 @@ function updateSatMathHoursSummary() {
   const totalInput = $('#total-hours');
   totalInput.value = hasInput ? String(assigned) : '';
   totalInput.setCustomValidity('');
-  $('#lesson-count').setCustomValidity('');
-  updateLessonCountHint();
   const summary = $('#sat-math-hours-summary');
   summary.classList.remove('complete', 'error');
   if (!hasInput) {
@@ -214,7 +212,7 @@ function updateSatMathHoursSummary() {
     return;
   }
   summary.classList.add('complete');
-  summary.textContent = `总课时已自动汇总：${assigned}h。预计课次请按实际授课安排独立填写。`;
+  summary.textContent = `总课时已自动汇总：${assigned}h。`;
 }
 
 function configureSatSubjectContext() {
@@ -380,7 +378,6 @@ function resetFormForTrackChange({ clearRecovery = true } = {}) {
   $('#target-score').value = '';
   $('#exam-date').value = '';
   $('#total-hours').value = '';
-  $('#lesson-count').value = '';
   $('#planning-scenario').value = '';
   $('#include-exam-training').checked = false;
   $('#teacher-notes').value = '';
@@ -395,7 +392,6 @@ function resetFormForTrackChange({ clearRecovery = true } = {}) {
   $('#current-score').setCustomValidity('');
   $('#target-score').setCustomValidity('');
   $('#total-hours').setCustomValidity('');
-  $('#lesson-count').setCustomValidity('');
   $('#language-overall-score').setCustomValidity('');
   $('#language-reading-score').setCustomValidity('');
   renderPlanningFocusOptions([]);
@@ -974,9 +970,7 @@ function syncWorkspaceCoursePlan() {
   currentReportData.coursePlan = cloneCoursePlan(draftCoursePlan);
   $('#total-hours').value = String(draftCoursePlan.totalHours);
   const lessonCount = draftCoursePlan.stages.reduce((total, stage) => total + stage.lessons.length, 0);
-  $('#lesson-count').value = String(lessonCount);
   currentReportData.planningContext = buildCurrentPlanningContext(lessonCount);
-  updateLessonCountHint();
   renderReportQualityNotice(currentReportData);
   document.querySelector('#report-view .eyebrow').textContent = '课程规划已编辑 · 未云端保存';
   scheduleReportAutoSave();
@@ -1159,9 +1153,7 @@ function applyCoursePlan() {
   currentReportData.coursePlan = cloneCoursePlan(draftCoursePlan);
   $('#total-hours').value = String(draftCoursePlan.totalHours);
   const lessonCount = draftCoursePlan.stages.reduce((total, stage) => total + stage.lessons.length, 0);
-  $('#lesson-count').value = String(lessonCount);
   currentReportData.planningContext = buildCurrentPlanningContext(lessonCount);
-  updateLessonCountHint();
   renderReportQualityNotice(currentReportData);
   document.querySelector('#report-view .eyebrow').textContent = '课程规划已编辑 · 未云端保存';
   closePlanEditor();
@@ -1175,9 +1167,7 @@ function restoreOriginalCoursePlan() {
   currentReportData.coursePlan = cloneCoursePlan(originalAiCoursePlan);
   $('#total-hours').value = String(currentReportData.coursePlan.totalHours);
   const lessonCount = currentReportData.coursePlan.stages.reduce((total, stage) => total + stage.lessons.length, 0);
-  $('#lesson-count').value = String(lessonCount);
   currentReportData.planningContext = buildCurrentPlanningContext(lessonCount);
-  updateLessonCountHint();
   renderCoursePlan(currentReportData.coursePlan);
   renderReportQualityNotice(currentReportData);
   document.querySelector('#report-view .eyebrow').textContent = `已恢复${uploaded ? '上传' : ' AI'}原始课程规划 · 未云端保存`;
@@ -1245,7 +1235,7 @@ function collectFormData(source = planningSource) {
     targetScore: resolveTargetScore(currentSubjectCode, $('#target-score').value),
     examDate: getSelectedExamDate(),
     totalHours: $('#total-hours').value,
-    lessonCount: $('#lesson-count').value,
+    ...(source === 'upload' && uploadedCoursePlan ? { lessonCount: uploadedCoursePlan.stages.flatMap(stage => stage.lessons).length } : {}),
     planningScenario: resolvePlanningScenario($('#planning-scenario').value),
     planningFocusAreas: getSelectedPlanningFocusAreas(),
     includeExamTraining: source === 'ai' && currentSubjectCode !== 'sat_math' && $('#include-exam-training').checked,
@@ -1303,7 +1293,6 @@ function collectFormDraft() {
     targetScore: $('#target-score').value,
     examDate: getSelectedExamDate(),
     totalHours: $('#total-hours').value,
-    lessonCount: $('#lesson-count').value,
     planningScenario: $('#planning-scenario').value,
     planningFocusAreas: getSelectedPlanningFocusAreas(),
     includeExamTraining: $('#include-exam-training').checked,
@@ -1342,7 +1331,6 @@ function applySavedFormData(data) {
   $('#current-score').value = String(data.currentScore || '');
   $('#target-score').value = String(data.targetScore || '');
   $('#total-hours').value = String(data.totalHours || '');
-  $('#lesson-count').value = String(data.lessonCount || '');
   $('#planning-scenario').value = resolvePlanningScenario(data.planningScenario);
   $('#include-exam-training').checked = data.includeExamTraining === true;
   const languageAssessment = data.satEnglishAssessment && typeof data.satEnglishAssessment === 'object' ? data.satEnglishAssessment : {};
@@ -1368,7 +1356,6 @@ function applySavedFormData(data) {
   } else {
     $('#exam-date').value = String(data.examDate || '');
   }
-  updateLessonCountHint();
   return true;
 }
 
@@ -1376,8 +1363,7 @@ function isUsablePhasePlan(result, commonPayload) {
   const plan = result?.coursePlan;
   if (!result?.summary || !Array.isArray(plan?.stages) || !plan.stages.length) return false;
   if (plan.stages.some(stage => !Array.isArray(stage.lessons) || !stage.lessons.length)) return false;
-  return plan.totalHours === Number(commonPayload.totalHours) && calculateTotalHours(plan) === plan.totalHours
-    && plan.stages.reduce((total, stage) => total + stage.lessons.length, 0) === Number(commonPayload.lessonCount);
+  return plan.totalHours === Number(commonPayload.totalHours) && calculateTotalHours(plan) === plan.totalHours;
 }
 
 function loadGenerationCheckpoint(commonPayload) {
@@ -1429,9 +1415,7 @@ function setPlanningSource(value, { preserveNotice = false } = {}) {
   $('#teacher-notes').required = true;
   $('#planning-scenario').required = planningSource === 'ai';
   $('#total-hours').required = planningSource === 'ai';
-  $('#lesson-count').required = planningSource === 'ai';
   $('#total-hours').readOnly = planningSource === 'upload' && uploadedCoursePlanConfirmed;
-  $('#lesson-count').readOnly = planningSource === 'upload' && uploadedCoursePlanConfirmed;
   $('#include-exam-training').disabled = planningSource === 'upload';
   configureSatSubjectContext();
   const generationNotice = $('#generation-notice');
@@ -1482,7 +1466,6 @@ function restoreAiModeDraft(draft) {
   $('#current-score').value = String(data.currentScore || '');
   $('#target-score').value = String(data.targetScore || '');
   $('#total-hours').value = String(data.totalHours || '');
-  $('#lesson-count').value = String(data.lessonCount || '');
   $('#planning-scenario').value = PLANNING_SCENARIOS[data.planningScenario] ? data.planningScenario : '';
   $('#include-exam-training').checked = data.includeExamTraining === true;
   restoreSchoolExams(data);
@@ -1501,7 +1484,6 @@ function restoreAiModeDraft(draft) {
   renderPlanningFocusOptions(Array.isArray(data.planningFocusAreas) ? data.planningFocusAreas : []);
   if (!currentSubjectCode.startsWith('ap_')) $('#exam-date').value = String(data.examDate || '');
   updateLanguageAssessmentFields();
-  updateLessonCountHint();
   configureSatSubjectContext();
 }
 
@@ -1564,7 +1546,7 @@ function renderUploadedCoursePlan(result) {
     ? `${result.extraction?.title || result.fileName || '已解析课程规划'} · AI 未能确认部分时长，请补全后填写试听反馈。`
     : `${result.extraction?.title || result.fileName || '已解析课程规划'} · 以下提示仅供老师复核，系统不会修改原文件。`;
   const confirmLabel = needsDurationFix ? '补全并确认课程规划' : '确认原课程规划';
-  $('#course-plan-upload-review').innerHTML = `<header><div><p class="eyebrow">${eyebrow}</p><h3>${heading}</h3><p>${escapeHtml(description)}</p></div><div class="course-plan-review-actions"><button type="button" class="secondary-btn" data-upload-action="reselect">重新上传</button><button type="button" class="primary-btn" data-upload-action="confirm">${confirmLabel}</button></div></header>${satReviewWarnings.length ? `<section class="sat-upload-review"><strong>SAT 课程范围提示</strong><ul>${satReviewWarnings.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul><p>提示不会阻止使用原规划，也不会自动补课或删改内容。</p></section>` : ''}${warnings.length ? `<ul class="course-plan-upload-warnings">${warnings.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}${corrections.length ? `<details><summary>查看 ${corrections.length} 项文字修正</summary><ul class="course-plan-upload-warnings">${corrections.map((item) => `<li>${escapeHtml(item.original)} → ${escapeHtml(item.corrected)}</li>`).join('')}</ul></details>` : ''}<div>${stages.map((stage, stageIndex) => `<section class="uploaded-stage" data-upload-stage="${stageIndex}"><input aria-label="阶段名称" value="${escapeHtml(stage.title)}" maxlength="100" required><textarea aria-label="阶段说明" maxlength="300">${escapeHtml(stage.description || '')}</textarea><div class="uploaded-lessons">${stage.lessons.map((lesson, lessonIndex) => `<div class="uploaded-lesson" data-upload-lesson="${lessonIndex}"><select aria-label="课时时长"><option value="">未填写</option>${[0.5, 1, 1.5, 2].map((duration) => `<option value="${duration}"${Number(lesson.duration) === duration ? ' selected' : ''}>${duration}h</option>`).join('')}</select><input aria-label="课程主题" value="${escapeHtml(lesson.theme)}" maxlength="120" required><textarea aria-label="课程内容" maxlength="4000" hidden>${escapeHtml(lesson.content || '')}</textarea><textarea aria-label="Excel原始内容" hidden>${escapeHtml(lesson.sourceText || '')}</textarea></div>`).join('')}</div></section>`).join('')}</div>`;
+  $('#course-plan-upload-review').innerHTML = `<header><div><p class="eyebrow">${eyebrow}</p><h3>${heading}</h3><p>${escapeHtml(description)}</p></div><div class="course-plan-review-actions"><button type="button" class="secondary-btn" data-upload-action="reselect">重新上传</button><button type="button" class="primary-btn" data-upload-action="confirm">${confirmLabel}</button></div></header>${satReviewWarnings.length ? `<section class="sat-upload-review"><strong>SAT 课程范围提示</strong><ul>${satReviewWarnings.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul><p>提示不会阻止使用原规划，也不会自动补课或删改内容。</p></section>` : ''}${warnings.length ? `<ul class="course-plan-upload-warnings">${warnings.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : ''}${corrections.length ? `<details><summary>查看 ${corrections.length} 项文字修正</summary><ul class="course-plan-upload-warnings">${corrections.map((item) => `<li>${escapeHtml(item.original)} → ${escapeHtml(item.corrected)}</li>`).join('')}</ul></details>` : ''}<div>${stages.map((stage, stageIndex) => `<section class="uploaded-stage" data-upload-stage="${stageIndex}"><input aria-label="阶段名称" value="${escapeHtml(stage.title)}" maxlength="100" required><textarea aria-label="阶段说明" maxlength="300">${escapeHtml(stage.description || '')}</textarea><div class="uploaded-lessons">${stage.lessons.map((lesson, lessonIndex) => `<div class="uploaded-lesson" data-upload-lesson="${lessonIndex}"><input type="number" min="0.5" max="60" step="0.5" aria-label="课时时长" value="${escapeHtml(lesson.duration ?? '')}" placeholder="小时"><input aria-label="课程主题" value="${escapeHtml(lesson.theme)}" maxlength="120" required><textarea aria-label="课程内容" maxlength="4000" hidden>${escapeHtml(lesson.content || '')}</textarea><textarea aria-label="Excel原始内容" hidden>${escapeHtml(lesson.sourceText || '')}</textarea></div>`).join('')}</div></section>`).join('')}</div>`;
   $('#course-plan-upload-panel').classList.add('is-reviewing');
   $('#course-plan-upload-review').classList.remove('hidden');
   uploadedCoursePlanConfirmed = false;
@@ -1577,7 +1559,6 @@ function confirmUploadedCoursePlan(coursePlan) {
   uploadedCoursePlanConfirmed = true;
   const lessonCount = coursePlan.stages.reduce((total, stage) => total + stage.lessons.length, 0);
   $('#total-hours').value = String(coursePlan.totalHours);
-  $('#lesson-count').value = String(lessonCount);
   $('#course-plan-upload-status').className = 'course-plan-upload-status success';
   $('#course-plan-upload-status').textContent = `课程规划已确认：${lessonCount} 节，共 ${coursePlan.totalHours} 小时。请继续填写试听课反馈。`;
   const confirmButton = $('#course-plan-upload-review [data-upload-action="confirm"]');
@@ -1601,8 +1582,8 @@ function collectUploadedCoursePlan() {
     })),
   }));
   const lessons = stages.flatMap((stage) => stage.lessons);
-  if (!stages.length || !lessons.length || lessons.some((lesson) => ![0.5, 1, 1.5, 2].includes(lesson.duration) || !lesson.theme)) {
-    throw new Error('请补齐每节课的时长和课程主题');
+  if (!stages.length || !lessons.length || lessons.some((lesson) => !Number.isInteger(lesson.duration * 2) || lesson.duration <= 0 || !lesson.theme)) {
+    throw new Error('请填写课程主题和时长（以 0.5 小时为单位）');
   }
   const totalHours = lessons.reduce((total, lesson) => total + lesson.duration, 0);
   if (lessons.length > 60 || totalHours < 2 || totalHours > 60) throw new Error('课程规划须为 1–60 节、总计 2–60 小时');
@@ -1700,39 +1681,13 @@ function buildCurrentPlanningContext(lessonCount, source = currentReportData?.pl
   const formData = collectFormData(source);
   return {
     scenario: resolvePlanningScenario(reportContext?.scenario || $('#planning-scenario').value),
-    lessonCount,
+    ...(source === 'upload' ? { lessonCount } : {}),
     focusAreas: normalizePlanningFocusAreas(reportContext?.focusAreas ?? getSelectedPlanningFocusAreas(), currentSubjectCode),
     includeExamTraining: source === 'ai' && (reportContext?.includeExamTraining === true || $('#include-exam-training').checked),
     ...(source === 'ai' && currentSubjectCode === 'sat_english' && (formData.satEnglishAssessment || reportContext?.satEnglishAssessment) ? { satEnglishAssessment: formData.satEnglishAssessment || reportContext?.satEnglishAssessment } : {}),
     ...(source === 'ai' && currentSubjectCode === 'sat_math' && (formData.satMathHours || reportContext?.satMathHours) ? { satMathHours: formData.satMathHours || reportContext?.satMathHours } : {}),
     source,
   };
-}
-
-function clearLessonCountValidity() {
-  $('#lesson-count').setCustomValidity('');
-  updateLessonCountHint();
-}
-
-function clearResolvedLessonCountError() {
-  clearLessonCountValidity();
-  const range = getLessonCountRange($('#total-hours').value);
-  const requestedLessonCount = Number($('#lesson-count').value);
-  const valid = range && Number.isInteger(requestedLessonCount)
-    && requestedLessonCount >= range.minimum && requestedLessonCount <= range.maximum;
-  const notice = $('#generation-notice');
-  if (!valid || !notice.classList.contains('workflow-error') || notice.dataset.workflowFocus !== '#lesson-count') return;
-  notice.classList.remove('error', 'workflow-error');
-  notice.removeAttribute('role');
-  notice.dataset.workflowFocus = '';
-  notice.innerHTML = '<strong>课时与课次已确认：</strong>当前安排符合每次课 0.5–2 小时，可以继续生成。';
-}
-
-function updateLessonCountHint() {
-  const range = getLessonCountRange($('#total-hours').value);
-  $('#lesson-count-hint').textContent = range
-    ? `当前总课时支持 ${range.minimum}–${range.maximum} 节，请独立填写；每节 0.5–2 小时`
-    : '请根据实际授课安排独立填写，单次支持 0.5–2 小时';
 }
 
 function getSelectedExamDate() {
@@ -1812,7 +1767,7 @@ function renderFormReview() {
     ['feedback', '试听反馈', `${$('#teacher-notes').value.trim().length} 字`],
     ['planning', '课程规划', planningSource === 'upload'
       ? (uploadedCoursePlanConfirmed ? '已确认上传规划' : '待确认上传规划')
-      : `${$('#total-hours').value || '待填'} 小时 · ${$('#lesson-count').value || '待填'} 课次`],
+      : `${$('#total-hours').value || '待填'} 小时`],
   ];
   $('#form-review-summary').innerHTML = groups.map(([module, label, value]) => `
     <section><div><h3>${label}</h3><p>${escapeHtml(value)}</p></div>
@@ -1907,10 +1862,8 @@ function validateGenerationInputs() {
   }
   const currentScore = $('#current-score');
   const targetScore = $('#target-score');
-  const lessonCount = $('#lesson-count');
   currentScore.setCustomValidity('');
   targetScore.setCustomValidity('');
-  lessonCount.setCustomValidity('');
   if (planningSource === 'ai' && currentSubjectCode === 'sat_math') {
     updateSatMathHoursSummary();
     const mathValidation = validateSatMathHours(collectSatMathHours(), $('#total-hours').value);
@@ -1927,18 +1880,6 @@ function validateGenerationInputs() {
       input?.reportValidity();
       return false;
     }
-  }
-  const lessonCountRange = getLessonCountRange($('#total-hours').value);
-  const requestedLessonCount = Number(lessonCount.value);
-  if (!lessonCountRange || !Number.isInteger(requestedLessonCount)
-    || requestedLessonCount < lessonCountRange.minimum || requestedLessonCount > lessonCountRange.maximum) {
-    const rangeText = lessonCountRange ? `${lessonCountRange.minimum}–${lessonCountRange.maximum}` : '有效';
-    lessonCount.setCustomValidity(`当前总课时下，预计课次应为 ${rangeText} 节`);
-    notice.classList.add('error');
-    notice.innerHTML = `<strong>课次填写有误：</strong>当前总课时下，预计课次应为 ${escapeHtml(rangeText)} 节。`;
-    revealFormField(lessonCount);
-    lessonCount.reportValidity();
-    return false;
   }
   if (planningSource === 'ai' && currentSubjectCode === 'sat_english') {
     const languageValidation = validateSatEnglishAssessment(collectSatEnglishAssessment());
@@ -2042,7 +1983,6 @@ function displayHistoricalReport(record) {
   renderPlanningFocusOptions(savedPlanningContext.focusAreas || []);
   const savedLessons = record.course_plan?.stages?.flatMap((stage) => stage.lessons || []) || [];
   // The saved plan may have been edited after generation. Its actual lesson count wins on reopen.
-  $('#lesson-count').value = savedLessons.length || savedPlanningContext.lessonCount || Math.ceil(Number(record.course_plan?.totalHours || 0) / 2) || '';
   $('#include-exam-training').checked = savedPlanningContext.includeExamTraining === true;
   const languageAssessment = savedPlanningContext.satEnglishAssessment || {};
   $('#language-test-type').value = languageAssessment.testType || '';
@@ -2052,7 +1992,6 @@ function displayHistoricalReport(record) {
   $('#language-test-date').value = languageAssessment.testDate || '';
   renderSatMathHoursInputs(savedPlanningContext.satMathHours || createEmptySatMathHours());
   configureSatSubjectContext();
-  updateLessonCountHint();
   if (subjectCode.startsWith('ap_')) {
     const examDate = record.exam_date_text || '';
     if (examDate && !Array.from($('#ap-exam-date').options).some((option) => option.value === examDate)) {
@@ -2138,7 +2077,7 @@ async function generateAiReport({ source, formData, subjectCode, preserveCourseP
         ? '根据试听反馈与课时安排，整理阶段重点和阶段测。'
         : `正在重试（${attempt}/${attempts}）。`),
     );
-    if (!isUsablePhasePlan(result, commonPayload)) throw new Error('STAGE_LESSON_COUNT_MISMATCH');
+    if (!isUsablePhasePlan(result, commonPayload)) throw new Error('PHASE_HOURS_MISMATCH');
     saveGenerationCheckpoint(commonPayload, result);
   }
   const { coursePlan, summary } = result;
@@ -2152,7 +2091,6 @@ async function generateAiReport({ source, formData, subjectCode, preserveCourseP
     target: targetScore,
     planningContext: {
       scenario: formData.planningScenario,
-      lessonCount: Number(formData.lessonCount),
       focusAreas: formData.planningFocusAreas || [],
       includeExamTraining: formData.includeExamTraining === true,
       ...(formData.satEnglishAssessment ? { satEnglishAssessment: formData.satEnglishAssessment } : {}),
@@ -2242,7 +2180,7 @@ function buildBatchedSalesFollowUp(report, subjectName, targetScore) {
 $('#report-form').addEventListener('invalid', (event) => {
   event.preventDefault();
   if (event.target !== $('#report-form').querySelector(':invalid')) return;
-  const fields = { 'student-name': 'studentName', 'subject-search': 'subjectCode', 'current-score': 'currentScore', 'target-score': 'targetScore', 'total-hours': 'totalHours', 'lesson-count': 'lessonCount', 'planning-scenario': 'planningScenario', 'teacher-notes': 'teacherNotes', 'language-overall-score': 'satEnglishAssessment', 'language-reading-score': 'satEnglishAssessment' };
+  const fields = { 'student-name': 'studentName', 'subject-search': 'subjectCode', 'current-score': 'currentScore', 'target-score': 'targetScore', 'total-hours': 'totalHours', 'planning-scenario': 'planningScenario', 'teacher-notes': 'teacherNotes', 'language-overall-score': 'satEnglishAssessment', 'language-reading-score': 'satEnglishAssessment' };
   const error = new Error('INVALID_INPUT');
   error.issues = [{ path: fields[event.target.id] || (event.target.dataset.satMathHours ? 'satMathHours' : '') }];
   showWorkflowError($('#generation-notice'), error, 'generate');
@@ -2497,9 +2435,7 @@ $('#subject-select').addEventListener('change', () => {
 });
 $('#current-score').addEventListener('input', (event) => event.target.setCustomValidity(''));
 $('#target-score').addEventListener('input', (event) => event.target.setCustomValidity(''));
-$('#total-hours').addEventListener('input', clearResolvedLessonCountError);
 $('#total-hours').addEventListener('input', updateSatMathHoursSummary);
-$('#lesson-count').addEventListener('input', clearResolvedLessonCountError);
 $('#language-test-type').addEventListener('change', updateLanguageAssessmentFields);
 $('#language-score-scale').addEventListener('change', updateLanguageAssessmentFields);
 $('#language-overall-score').addEventListener('input', (event) => event.target.setCustomValidity(''));

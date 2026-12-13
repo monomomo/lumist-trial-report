@@ -6,7 +6,7 @@ import { reportCreateSchema } from '../lib/reports/schema.ts';
 import { waitForImage } from '../public/report/export-utils.js';
 
 test('AI output failures prescribe retry rather than blaming correctly filled teacher notes', () => {
-  for (const code of ['STAGE_LESSON_COUNT_MISMATCH', 'OUTLINE_LESSON_COUNT_MISMATCH', 'SAT_MATH_HOURS_MISMATCH', 'EMPTY_MODEL_OUTPUT', 'INVALID_UNIT_CODE', 'REPORT_QUALITY_FAILED']) {
+  for (const code of ['PHASE_HOURS_MISMATCH', 'STAGE_LESSON_COUNT_MISMATCH', 'OUTLINE_LESSON_COUNT_MISMATCH', 'SAT_MATH_HOURS_MISMATCH', 'EMPTY_MODEL_OUTPUT', 'INVALID_UNIT_CODE', 'REPORT_QUALITY_FAILED']) {
     const result = getWorkflowError(new Error(code));
     assert.equal(result.category, 'model', code);
     assert.equal(result.actionId, 'generate', code);
@@ -62,7 +62,7 @@ test('failed saves tell teachers to preserve the existing report, not regenerate
 test('course plan save validation identifies the exact stage and lesson', () => {
   const result = getWorkflowError({ message: 'INVALID_REPORT_DATA', issues: [{ path: 'coursePlan.stages.1.lessons.3.duration' }] }, { operation: 'save' });
   assert.match(result.reason, /第 2 阶段第 4 课/);
-  assert.match(result.action, /0.5、1、1.5 或 2/);
+  assert.match(result.action, /0.5 小时为单位/);
   assert.equal(result.actionId, 'edit-plan');
 });
 

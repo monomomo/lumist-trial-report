@@ -11,7 +11,7 @@ const subjectSchema = z.enum(subjectNames);
 
 const lessonSchema = z.object({
   id: z.uuid().optional(),
-  duration: z.union([z.literal(0.5), z.literal(1), z.literal(1.5), z.literal(2)]),
+  duration: z.number().min(0.5).max(60).multipleOf(0.5),
   theme: z.string().trim().min(1).max(120),
   content: z.string().trim().max(4000),
   difficulty: z.string().trim().max(180),
@@ -58,7 +58,7 @@ const reportDataSchema = z.object({
   priorityAreas: z.array(z.string().trim().min(1).max(80)).min(1).max(6),
   planningContext: z.object({
     scenario: z.enum(PLANNING_SCENARIO_CODES as [string, ...string[]]),
-    lessonCount: z.number().int().min(1).max(60),
+    lessonCount: z.number().int().min(1).max(60).optional(),
     focusAreas: z.array(z.enum(PLANNING_FOCUS_AREA_CODES as [string, ...string[]])).max(3).optional(),
     includeExamTraining: z.boolean().optional(),
     satEnglishAssessment: satEnglishAssessmentSchema.optional(),
@@ -99,7 +99,7 @@ type ReportValidationInput = {
   subject: string;
   currentScore: string;
   targetScore: string;
-  reportData: { planningContext?: { lessonCount: number; focusAreas?: string[]; satEnglishAssessment?: unknown; satMathHours?: Record<string, number>; source?: string } };
+  reportData: { planningContext?: { lessonCount?: number; focusAreas?: string[]; satEnglishAssessment?: unknown; satMathHours?: Record<string, number>; source?: string } };
   coursePlan: { totalHours: number; stages: Array<{ lessons: unknown[] }> };
 };
 

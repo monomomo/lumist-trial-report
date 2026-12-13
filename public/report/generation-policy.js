@@ -16,7 +16,7 @@ export function normalizeGenerationInput(input) {
     targetScore: String(input.targetScore || '').trim(),
     examDate: String(input.examDate || '').trim(),
     totalHours: Number(input.totalHours),
-    lessonCount: Number(input.lessonCount),
+    ...(source === 'upload' && input.lessonCount ? { lessonCount: Number(input.lessonCount) } : {}),
     planningScenario: source === 'ai' ? String(input.planningScenario || 'synchronous') : 'synchronous',
     planningFocusAreas: source === 'ai' ? [...new Set(input.planningFocusAreas || [])].sort() : [],
     includeExamTraining: source === 'ai' && input.includeExamTraining === true,
