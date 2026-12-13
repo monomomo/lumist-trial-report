@@ -16,12 +16,22 @@ export function allocatePhaseHours<T extends {
   const hours = stages.map(stage => stage.hours);
   const delta = totalHours - hours.reduce((sum, value) => sum + value, 0);
   if (delta) {
-    if (!allowAdjustment || Math.abs(delta) > Math.min(1, totalHours * 0.05)) return null;
-    const candidates = stages.map((stage, index) => ({ stage, index }))
-      .filter(({ stage }) => stage.trainingKind === 'knowledge' && stage.hours + delta >= 0.5)
-      .sort((a, b) => b.stage.hours - a.stage.hours);
-    if (!candidates.length) return null;
-    hours[candidates[0].index] += delta;
+    if (!allowAdjustment || Math.abs(delta) > totalHours * 0.1 || !Number.isInteger(delta * 2)) return null;
+    const step = Math.sign(delta) * 0.5;
+    for (let remaining = Math.abs(delta); remaining > 0; remaining -= 0.5) {
+      let best = -1;
+      let priority = -Infinity;
+      stages.forEach((stage, i) => {
+        if (stage.trainingKind !== 'knowledge' || hours[i] + step < 0.5) return;
+        const score = stage.hours / (Math.abs(hours[i] - stage.hours) + 0.5);
+        if (score > priority) {
+          best = i;
+          priority = score;
+        }
+      });
+      if (best < 0) return null;
+      hours[best] += step;
+    }
   }
   return stages.map(({ hours: requested, unitCodes, ...stage }, index) => ({
     ...stage,

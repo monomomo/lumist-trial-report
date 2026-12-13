@@ -144,7 +144,8 @@ function showWorkflowError(element, error, operation, progress = '') {
   element.classList.add('error', 'workflow-error');
   element.dataset.workflowFocus = message.focus || '';
   const reloadAction = message.category === 'render' ? '<button type="button" class="secondary-btn" data-workflow-action="render">重新加载报告</button>' : '';
-  element.innerHTML = `<strong>${escapeHtml(message.title)}</strong><p>${escapeHtml(message.reason)}</p>${message.action ? `<p>下一步：${escapeHtml(message.action)}</p>` : ''}${progress ? `<p>${escapeHtml(progress)}</p>` : ''}<div class="workflow-actions">${action}${reloadAction}</div>${error.requestId ? `<details><summary>多次尝试仍失败？查看问题编号</summary>参考编号：${escapeHtml(error.requestId)}</details>` : ''}`;
+  const close = element.id === 'generation-notice' ? '<button type="button" class="notice-close" data-workflow-action="dismiss" aria-label="关闭提示">×</button>' : '';
+  element.innerHTML = `${close}<strong>${escapeHtml(message.title)}</strong><p>${escapeHtml(message.reason)}</p>${message.action ? `<p>下一步：${escapeHtml(message.action)}</p>` : ''}${progress ? `<p>${escapeHtml(progress)}</p>` : ''}<div class="workflow-actions">${action}${reloadAction}</div>${error.requestId ? `<details><summary>多次尝试仍失败？查看问题编号</summary>参考编号：${escapeHtml(error.requestId)}</details>` : ''}`;
   console.warn('report-workflow-failure', requestFailureMetadata(error, operation));
   return message;
 }
@@ -1374,18 +1375,18 @@ function applySavedFormData(data) {
   return true;
 }
 
-function isUsablePhasePlan(result, commonPayload) {
+function phasePlanError(result, commonPayload) {
   const plan = result?.coursePlan;
-  if (!result?.summary || !Array.isArray(plan?.stages) || !plan.stages.length) return false;
-  if (plan.stages.some(stage => !Array.isArray(stage.lessons) || !stage.lessons.length)) return false;
-  return plan.totalHours === Number(commonPayload.totalHours) && calculateTotalHours(plan) === plan.totalHours;
+  if (!result?.summary || !Array.isArray(plan?.stages) || !plan.stages.length) return 'EMPTY_MODEL_OUTPUT';
+  if (plan.stages.some(stage => !Array.isArray(stage.lessons) || !stage.lessons.length)) return 'EMPTY_MODEL_OUTPUT';
+  return plan.totalHours === Number(commonPayload.totalHours) && calculateTotalHours(plan) === plan.totalHours ? '' : 'PHASE_HOURS_MISMATCH';
 }
 
 function loadGenerationCheckpoint(commonPayload) {
   const record = readRecoveryRecord(GENERATION_CHECKPOINT_STORAGE_KEY);
   const checkpoint = record?.payload;
   if (!checkpoint || checkpoint.fingerprint !== createGenerationFingerprint(commonPayload)) return null;
-  return isUsablePhasePlan(checkpoint.phaseResult, commonPayload) ? checkpoint : null;
+  return !phasePlanError(checkpoint.phaseResult, commonPayload) ? checkpoint : null;
 }
 
 function saveGenerationCheckpoint(commonPayload, phaseResult) {
@@ -2123,7 +2124,8 @@ async function generateAiReport({ source, formData, subjectCode, preserveCourseP
         ? '根据试听反馈与课时安排，整理阶段重点和阶段测。'
         : `正在重试（${attempt}/${attempts}）。`),
     );
-    if (!isUsablePhasePlan(result, commonPayload)) throw new Error('PHASE_HOURS_MISMATCH');
+    const errorCode = phasePlanError(result, commonPayload);
+    if (errorCode) throw new Error(errorCode);
     saveGenerationCheckpoint(commonPayload, result);
   }
   const { coursePlan, summary } = result;
@@ -3152,6 +3154,11 @@ document.addEventListener('click', async (event) => {
   const action = button.dataset.workflowAction;
   const notice = button.closest('.workflow-error, .notice') || $('#generation-notice');
   try {
+    if (notice.id === 'generation-notice' && (action === 'dismiss' || action === 'input')) {
+      notice.classList.remove('error', 'workflow-error');
+      notice.removeAttribute('role');
+      notice.replaceChildren();
+    }
     if (action === 'generate') $('#report-form').requestSubmit();
     if (action === 'render') {
       renderReport(currentReportData);

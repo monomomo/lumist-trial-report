@@ -410,6 +410,12 @@ try {
   assert.match(await page.locator('#generation-notice').textContent(), /请检查学生姓名/);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'student-name');
   assert.equal(requests.length, requestsBeforeInvalidInput);
+  await page.getByRole('button', { name:'关闭提示' }).click();
+  assert.equal(await page.locator('#generation-notice').isVisible(), false);
+  await requestGeneration();
+  await page.locator('#generation-notice [data-workflow-action="input"]').click();
+  assert.equal(await page.locator('#generation-notice').isVisible(), false);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'student-name');
   console.log('PASS: whitespace-only student names are identified before any generation request');
   await page.locator('#student-name').fill(input.studentName);
   await showFormModule('feedback');

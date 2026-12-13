@@ -280,6 +280,9 @@
     z-index: 30;
     box-shadow: 0 8px 28px #3b2c1522;
   }
+  #generation-notice.error { max-height:75dvh; overflow:auto; }
+  #generation-notice .notice-close { float:right; display:grid; place-items:center; width:32px; height:32px; padding:0; border:0; border-radius:50%; background:transparent; color:inherit; font:400 24px/1 system-ui; cursor:pointer; }
+  #generation-notice .notice-close:hover { background:#ffe1da; }
   .paper-view #generation-notice:not(.error) { display: none; }
   .paper-report-body { min-width: 0; }
   #parent-report.paper-readonly { grid-template-columns: minmax(210mm, 1fr); overflow-x: auto; padding-bottom: 12px; }
@@ -687,18 +690,24 @@
 @media screen {
   #new-view .form-toolbar { gap:8px; align-items:center; }
   #new-view .form-toolbar #draft-status { font-size:12px; margin-inline-end:4px; }
-  #new-view .form-toolbar :is(#quick-preview-report,#generate-report,[data-ui-control="generate-report"]) {
+  #new-view .form-toolbar :is(#quick-preview-report,#generate-report,[data-ui-control="generate-report"],[data-ui-control="quick-preview-report"]) {
     box-sizing:border-box;
     width:auto;
     min-width:96px;
+    height:40px;
     min-height:40px;
     margin:0;
     padding:7px 12px;
     border-radius:8px;
     font-size:14px;
-    font-weight:650;
+    font-weight:600;
     line-height:1.4;
+    box-shadow:0 1px 2px #3b2c1510;
   }
+  #new-view .form-toolbar :is(#quick-preview-report,[data-ui-control="quick-preview-report"]) { background:#fff; border:1px solid #ded9ce; color:#504b43; }
+  #new-view .form-toolbar :is(#generate-report,[data-ui-control="generate-report"]) { padding-inline:18px; background:#ffca32; border:1px solid #f2bd28; }
+  #new-view .form-toolbar :is(#generate-report,[data-ui-control="generate-report"])::after { content:"→"; margin-left:5px; }
+  #new-view .form-toolbar button:not(:disabled):hover { filter:brightness(.96); }
   #new-view .form-toolbar :is(#generate-report,[data-ui-control="generate-report"]):disabled {
     background:#f4ead4;
     border-color:#e6dac0;

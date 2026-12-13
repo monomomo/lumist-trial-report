@@ -5,6 +5,16 @@ import { createServer } from 'node:http';
 import { registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { allocatePhaseHours } from '../lib/reports/phase-planning.ts';
+
+for (const hours of [18, 22]) {
+  const stages = [hours, 20, 10].map((value, index) => ({ title:'测试', hours:value, unitCodes:[], trainingKind:index === 2 ? 'mock' : 'knowledge' }));
+  const adjusted = allocatePhaseHours(stages, 50, true);
+  assert.equal(adjusted.reduce((sum, stage) => sum + stage.lessons[0].duration, 0), 50);
+  assert.equal(adjusted[2].lessons[0].duration, 10);
+  assert.equal(allocatePhaseHours(stages, 50, false), null);
+}
+
 const root = new URL('../', import.meta.url);
 const fixtures = {
   '@/lib/auth/current-user': 'export const AUTH_STATUS={SUPABASE_NOT_CONFIGURED:"off",NOT_AUTHENTICATED:"no"}; export async function getAuthResult(){return {status:"yes",user:{id:"local-test",role:"teacher"}}}',
