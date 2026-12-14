@@ -51,10 +51,13 @@ export function Workspace({ username, role = 'teacher' }: { username?: string; r
   const name = username || '演示老师';
   return (
     <main className="workspace-shell report-account-shell" data-sidebar-collapsed={collapsed}>
-      <ConfigProvider theme={{ token: { colorPrimary: '#946515', colorBgElevated: '#fffaf1', borderRadius: 6 } }}>
+      <ConfigProvider theme={{ token: {
+        colorPrimary: '#946515', colorBgElevated: '#fffdf8', colorText: '#302719',
+        controlItemBgHover: '#fcf3e3', controlHeight: 40, borderRadius: 8,
+      } }}>
         <header className="workspace-topbar workspace-account-bar">
           <div className="workspace-heading"><strong>路觅教育{roleLabel}工作台</strong></div>
-          <Dropdown open={accountOpen} onOpenChange={setAccountOpen} trigger={['click']} menu={{
+          <Dropdown classNames={{ root: 'workspace-account-menu' }} open={accountOpen} onOpenChange={setAccountOpen} trigger={['click']} menu={{
             items: isDemo
               ? [{ key: 'demo', label: '本地演示 · 未登录', disabled: true }, { key: 'refresh', label: '重新进入' }]
               : [{ key: 'password', label: '修改密码' }, { key: 'signout', label: '退出登录', danger: true }],

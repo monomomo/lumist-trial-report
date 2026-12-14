@@ -14,6 +14,9 @@ test('report app declares current report state before initialization', async () 
 test('group feedback review is the recommended classroom record entry', async () => {
   const source = await readFile(new URL('../public/report/paper-workspace.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /家长版试听结论（选填）/);
+  assert.match(source, /从群反馈整理课堂记录/);
+  const form = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
+  assert.match(form, /任选一份或两份，合计至少 20 字/);
   assert.match(source, /查看或修改原始群反馈/);
   assert.match(source, /feedbackImport\.open = true/);
   assert.match(source, /sourceNotes\.before\(conclusion, feedbackImport, feedbackReview\.querySelector\('#feedback-review-status'\)\)/);
@@ -156,15 +159,19 @@ test('phase planning only asks for hours', async () => {
   assert.match(source, /element\.dataset\.workflowFocus = message\.focus \|\| ''/);
 });
 
-test('switching between SAT and AP clears every teacher-entered field', async () => {
+test('switching between SAT and AP preserves the student name and resets track-specific fields', async () => {
   const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   assert.match(appSource, /getSubjectTrack\(currentSubjectCode\) !== getSubjectTrack\(code\)/);
   assert.match(appSource, /if \(trackChanged\) resetFormForTrackChange\(options\)/);
-  assert.match(appSource, /function resetFormForTrackChange\(\{ clearRecovery = true \} = \{\}\)[\s\S]*?currentReportId = null[\s\S]*?#student-name[\s\S]*?#current-score[\s\S]*?#target-score[\s\S]*?#total-hours[\s\S]*?#teacher-notes/);
-  assert.match(appSource, /#planning-scenario'\)\.value = ''/);
-  assert.match(appSource, /renderPlanningFocusOptions\(\[\]\)[\s\S]*?renderSatMathHoursInputs\(\)/);
-  assert.match(appSource, /#language-test-type[\s\S]*?#language-overall-score[\s\S]*?#language-reading-score[\s\S]*?#language-test-date/);
-  assert.match(appSource, /uploadedCoursePlan = null[\s\S]*?selectedCoursePlanFile = null[\s\S]*?setPlanningSource\('ai'\)[\s\S]*?if \(clearRecovery\) clearGenerationRecovery\(\)/);
+  const reset = appSource.match(/function resetFormForTrackChange\(\{ clearRecovery = true \} = \{\}\) \{[\s\S]*?\n\}/)?.[0] || '';
+  assert.match(reset, /currentReportId = null/);
+  assert.doesNotMatch(reset, /#student-name/);
+  for (const id of ['current-score', 'target-score', 'exam-date', 'total-hours', 'planning-scenario', 'teacher-notes', 'feedback-internal', 'feedback-family']) {
+    assert.ok(reset.includes(`$('#${id}').value = ''`), `${id} should be reset when changing tracks`);
+  }
+  assert.match(reset, /renderPlanningFocusOptions\(\[\]\)[\s\S]*?renderSatMathHoursInputs\(\)/);
+  assert.match(reset, /#language-test-type[\s\S]*?#language-overall-score[\s\S]*?#language-reading-score[\s\S]*?#language-test-date/);
+  assert.match(reset, /uploadedCoursePlan = null[\s\S]*?selectedCoursePlanFile = null[\s\S]*?setPlanningSource\('ai'\)[\s\S]*?if \(clearRecovery\) clearGenerationRecovery\(\)/);
 });
 
 test('AP subjects use upcoming May exam options', async () => {

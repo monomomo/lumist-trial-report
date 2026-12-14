@@ -106,7 +106,9 @@ await page.route('**/api/**', async (route) => {
 async function showFormModule(module) {
   if (module === 'review') return;
   const paper = page.locator('.view.active .paper-rail');
-  await paper.locator(`[data-paper-chapter="${module === 'planning' ? 'plan' : 'summary'}"]`).click();
+  const chapter = { student:'summary', feedback:'feedback', planning:'plan' }[module];
+  await paper.locator(`[data-paper-chapter="${chapter}"]`).click();
+  if (module === 'student') await page.locator('#draft-student + details').evaluate(details => { details.open = true; });
   if (module === 'feedback') await page.locator('details:has(.feedback-review)').evaluate(details => { details.open = true; });
 }
 
@@ -123,6 +125,8 @@ async function submit() {
 
 try {
   await page.goto((process.env.REPORT_TEST_URL || 'http://localhost:3011') + '/report/index.html', { waitUntil: 'domcontentloaded' });
+  assert.equal(await page.locator('#planning-scenario').inputValue(), '');
+  assert.deepEqual(await page.locator('#new-view .draft-title').allTextContents(), ['学生信息', '试听反馈', '课程规划']);
   console.log('Opened report form');
   const sidebarWidth = (await page.locator('.sidebar').boundingBox()).width;
   await page.getByRole('button', { name:'收起导航' }).click();
@@ -188,7 +192,7 @@ try {
   await page.locator('#feedback-review-status').getByText(/可安排初测/).waitFor();
   assert.equal(await page.locator('#teacher-notes').inputValue(), input.teacherNotes);
   assert.equal(await page.locator('#group-feedback').evaluate(node => node.open), false);
-  await page.locator('#group-feedback summary').click();
+  await page.locator('#group-feedback summary').filter({ hasText:'查看或修改原始群反馈' }).click();
   await page.locator('#feedback-family').fill(input.teacherNotes + '补充观察。');
   await requestGeneration();
   assert.match(await page.locator('#feedback-review-status').textContent(), /跳过识别/);
@@ -284,6 +288,8 @@ try {
   await page.locator('#subject-search').fill('AP Calculus AB');
   await page.locator('[data-subject-code="ap_calculus_ab"]').click();
   assert.equal(await page.locator('#student-name').inputValue(), '切换科目测试');
+  assert.equal(await page.locator('#planning-scenario').inputValue(), '');
+  assert.equal(await page.locator('#teacher-notes').inputValue(), '');
   assert.equal(await page.locator('#total-hours').getAttribute('readonly'), null);
   assert.equal(await page.locator('#total-hours').inputValue(), '');
   assert.deepEqual(errors, []);
@@ -655,7 +661,6 @@ try {
   });
   await page.locator('#course-plan-upload-status').getByText(/课程规划已确认：2 节，共 2 小时/).waitFor();
   await showFormModule('feedback');
-  await page.locator('#teacher-notes').fill(input.teacherNotes);
   await page.locator('#teacher-notes').fill('');
   await page.locator('#feedback-family').fill(input.teacherNotes);
   await page.locator('#review-feedback').click();
@@ -677,8 +682,115 @@ try {
   }
   await page.emulateMedia({ media:'screen' });
   console.log('PASS: workbook upload generates only stage explanations and preserves locked lesson rows exactly');
+
+  // 登录后使用 iframe 中的 Ant Design 代理控件，必须实际点击可见按钮，不能只检查原生节点。
+  const host = (process.env.REPORT_TEST_URL || 'http://localhost:3011') + '/workspace-test';
+  await page.route(host, route => route.fulfill({
+    contentType:'text/html',
+    body:'<!doctype html><iframe src="/report/index.html" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>',
+  }));
+  const desk = page.frameLocator('iframe');
+  const control = id => desk.locator(`[data-ui-control="${id}"]`);
+  for (const width of [1366, 375, 320]) {
+    await page.setViewportSize({ width, height:844 });
+    await page.goto(host);
+    await control('student-name').fill('导航测试');
+    const previewBox = await control('quick-preview-report').boundingBox();
+    const generateBox = await control('generate-report').boundingBox();
+    assert.ok(Math.abs(previewBox.y - generateBox.y) < 3, '预览与生成操作应保持同一行');
+    const subject = desk.locator('.report-subject-host .ant-select');
+    assert.equal((await subject.boundingBox()).height, (await control('student-name').boundingBox()).height);
+    await subject.click();
+    const options = desk.locator('.ant-select-dropdown:visible');
+    await options.locator('[aria-selected="true"] .anticon-check').waitFor();
+    await subject.getByRole('combobox').fill('没有这门课程');
+    await options.getByText('没有匹配的科目').waitFor();
+    await page.keyboard.press('Escape');
+    await options.waitFor({ state:'hidden' });
+    await desk.locator('#new-view [data-paper-chapter="feedback"]').click();
+    await control('feedback-internal').fill('老师填写的原始反馈');
+    await control('manual-feedback').click();
+    assert.equal(await desk.locator('.recommended-feedback-import').evaluate(node => node.open), false);
+    assert.ok(await control('teacher-notes').evaluate(node => node.matches(':focus')));
+    await control('teacher-notes').fill('课堂记录');
+    assert.equal(await desk.locator('#notes-count').textContent(), '还需 16 字');
+    await desk.locator('.recommended-feedback-import summary').click();
+    assert.equal(await control('feedback-internal').inputValue(), '老师填写的原始反馈');
+    await desk.locator('#new-view [data-paper-chapter="plan"]').click();
+    await desk.locator('#new-view [data-paper-chapter="plan"][aria-current]').waitFor();
+    assert.ok(await desk.locator('html').evaluate(root => root.scrollWidth <= root.clientWidth));
+    await desk.getByRole('menuitem', { name:'历史报告' }).click();
+    // 历史列表异步插入，等待可见的代理按钮，避免定位到即将隐藏的原生按钮。
+    await desk.locator('.history-card .report-ui-host').getByRole('button', { name:'打开报告' }).click();
+    await control('regenerate-report').waitFor();
+    if (width < 1050) {
+      // 目录与实际显示页必须一致，不能按缩放前的 A4 尺寸滚动。
+      await page.waitForFunction(() => {
+        const doc = document.querySelector('iframe').contentDocument;
+        const top = doc.querySelector('#parent-report .summary-page')?.getBoundingClientRect().top;
+        const bottom = doc.querySelector('.paper-mobile-controls').getBoundingClientRect().bottom;
+        return top >= bottom && top <= bottom + 24;
+      });
+      await desk.locator('.paper-mobile-controls .ant-select').click();
+      await options.getByRole('option', { name:'课程规划' }).click();
+    } else {
+      await desk.locator('#report-view .paper-rail .report-ui-host').getByRole('button', { name:'课程规划' }).click();
+    }
+    await desk.locator('.report-stage-jump-trigger').click();
+    const menu = desk.locator('.ant-dropdown-menu:visible');
+    await menu.locator('.stage-option').first().waitFor();
+    const bounds = await menu.boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1, '阶段菜单应完整显示在屏幕内');
+    await page.keyboard.press('Escape');
+    await desk.locator('.paper-course-actions .report-ui-host .paper-course-edit').click();
+    const editor = desk.locator('.paper-plan-dialog[open]');
+    await editor.locator('.report-ui-host .paper-plan-apply').waitFor();
+    assert.ok(await editor.evaluate(node => node.scrollWidth <= node.clientWidth));
+    await editor.locator('footer .report-ui-host').getByRole('button', { name:'取消', exact:true }).click();
+    await editor.waitFor({ state:'hidden' });
+    console.log(`PASS: subject search, stage menu and plan dialog at ${width}px`);
+    await control('regenerate-report').click();
+    await desk.getByRole('button', { name:'更新报告', exact:true }).waitFor();
+    const original = await control('teacher-notes').inputValue();
+    const editedNotes = original + '补充学生在课堂上独立解决的问题。';
+    await control('teacher-notes').fill(editedNotes);
+    const navigateAway = () => desk.getByRole('menuitem', { name:'新建试听报告' }).click();
+    let prompt = '';
+    page.once('dialog', async dialog => {
+      prompt = dialog.message();
+      await dialog.dismiss();
+    });
+    await navigateAway();
+    assert.match(prompt, /放弃本次修改/);
+    assert.equal(await control('teacher-notes').inputValue(), editedNotes);
+    assert.equal(await desk.locator('.paper-source-editing').isVisible(), true);
+    await desk.getByRole('button', { name:'取消修改', exact:true }).click();
+    await control('regenerate-report').waitFor();
+    await control('regenerate-report').click();
+    await desk.getByRole('button', { name:'更新报告', exact:true }).waitFor();
+    await navigateAway();
+    await desk.locator('#new-view.active').waitFor();
+    console.log(`PASS: embedded workspace navigation, manual feedback and history editing at ${width}px`);
+  }
+  // 320px 下成绩分制可能换行，切换焦点后相邻的语言考试选中项仍需完整可见。
+  const activeOptions = desk.locator('.ant-select-dropdown:visible');
+  await desk.locator('.report-subject-host .ant-select').click();
+  await activeOptions.getByRole('option', { name:'SAT 英语' }).click();
+  const extra = desk.locator('#draft-summary .paper-options');
+  if (!await extra.evaluate(element => element.open)) await extra.locator('summary').click();
+  await control('language-test-type').click();
+  await activeOptions.getByRole('option', { name:'TOEFL iBT' }).click();
+  await control('language-score-scale').click();
+  await activeOptions.getByRole('option', { name:/新制/ }).waitFor();
+  const selections = desk.locator('.subject-context-grid .ant-select-content:visible');
+  assert.equal(await selections.count(), 2);
+  assert.ok(await selections.evaluateAll(elements => elements.every(el => el.scrollHeight <= el.clientHeight + 1)));
+  await page.keyboard.press('Escape');
+  console.log('PASS: SAT English selections stay visible at 320px');
+  assert.deepEqual(errors, []);
 } catch (error) {
-  console.error({ errors, apiRequests: requests.map(({ path, method }) => ({ path, method })), history: await page.locator('#history-list').textContent(), examOptions: await page.locator('#ap-exam-date').innerHTML() });
+  const view = page.frames().find(frame => frame.url().includes('/report/index.html')) || page;
+  console.error({ errors, apiRequests: requests.map(({ path, method }) => ({ path, method })), history: await view.locator('#history-list').allTextContents(), examOptions: await view.locator('#ap-exam-date').allTextContents() });
   throw error;
 } finally {
   await browser.close();

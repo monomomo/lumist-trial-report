@@ -1142,9 +1142,21 @@ input {
   background:#3d301e;
   border:1px solid #5e4a2c;
 }
-.report-account-shell .workspace-account-trigger.ant-btn:hover { color:#ffdc7e; background:#513d1d; }
+.report-account-shell .workspace-account-trigger.ant-btn:is(:hover,[aria-expanded="true"]) { color:#ffdc7e; background:#513d1d; border-color:#947036; }
+.report-account-shell .workspace-account-trigger.ant-btn:focus-visible { outline:2px solid #ffc83d; outline-offset:2px; }
+.report-account-shell .workspace-account-trigger .anticon { color:inherit; margin-left:0; font-size:15px; }
+.report-account-shell .workspace-account-trigger .ant-btn-icon { color:inherit; margin:0; }
 .report-account-shell .workspace-account-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:inherit; margin:0; }
-.report-account-shell .workspace-account-chevron { margin-left:auto; color:inherit; }
+.report-account-shell .workspace-account-trigger .workspace-account-chevron { margin-left:auto; color:inherit; font-size:12px; }
+.report-account-shell .workspace-account-trigger[aria-expanded="true"] .workspace-account-chevron { transform:rotate(180deg); }
+.workspace-account-menu.ant-dropdown .ant-dropdown-menu {
+  padding:6px;
+  border:1px solid #e7d9bf;
+  border-radius:12px;
+  box-shadow:0 8px 24px #3b2c151c;
+}
+.workspace-account-menu.ant-dropdown .ant-dropdown-menu-item { min-height:40px; border-radius:7px; }
+.workspace-account-menu.ant-dropdown .ant-dropdown-menu-item-disabled { color:#79694f; font-size:13px; }
 .report-account-shell[data-sidebar-collapsed="true"] .workspace-account-bar { width:42px; }
 .report-account-shell[data-sidebar-collapsed="true"] :is(.workspace-account-name,.workspace-account-chevron) { display:none; }
 
@@ -1158,4 +1170,8 @@ input {
   .report-account-shell .workspace-heading { display:block; }
   .report-account-shell .workspace-account-trigger.ant-btn { width:auto; max-width:160px; height:36px; }
   .report-account-shell[data-sidebar-collapsed="true"] :is(.workspace-account-name,.workspace-account-chevron) { display:inline-flex; }
+}
+@media (max-width:355px) {
+  .report-account-shell .workspace-account-trigger .ant-btn-icon { display:none; }
+  .report-account-shell .workspace-account-trigger.ant-btn { padding-inline:8px; gap:5px; }
 }

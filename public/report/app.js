@@ -1,5 +1,5 @@
-import { mountPaperWorkspace } from './paper-workspace.js?v=draft-flow-1';
-import { cloneCoursePlan, calculateTotalHours, validateCoursePlan, moveItem } from './course-plan-utils.js?v=phase-plan-1';
+import { mountPaperWorkspace } from './paper-workspace.js?v=teacher-desk-3';
+import { cloneCoursePlan, calculateTotalHours, validateCoursePlan, moveItem } from './course-plan-utils.js?v=teacher-desk-3';
 import { SUBJECT_CODES, SUBJECT_CATALOG, resolveSubject, validateSubjectScores } from './catalog.js';
 import { createSubjectViewModel, normalizeTeacherProfile, buildFallbackReport, resolveTargetScore } from './report-domain.js';
 import { stageUnitLabel } from './stage-unit-label.js';
@@ -10,14 +10,14 @@ import { PLANNING_SCENARIOS, MAX_PLANNING_FOCUS_AREAS, getPlanningScenarioSample
 import { detectInputConflicts } from './input-conflict-utils.js';
 import { FORM_DRAFT_TTL_MS, GENERATION_CHECKPOINT_TTL_MS, createExpiringRecord, readFreshRecord, createGenerationFingerprint } from './generation-recovery.js';
 import { SAT_MATH_AREA_CONFIG, createEmptySatMathHours, sumSatMathHours, validateSatEnglishAssessment, validateSatMathHours } from './sat-context.js';
-import { normalizeGenerationInput, getGenerationAction, sameCoursePlan } from './generation-policy.js?v=phase-plan-1';
+import { normalizeGenerationInput, getGenerationAction, sameCoursePlan } from './generation-policy.js?v=teacher-desk-3';
 import { requestReportJson, requestFailureMetadata } from './request-utils.js';
 import { getWorkflowError } from './workflow-errors.js';
 import { waitForPrintImage } from './export-utils.js';
 
 if (window.parent !== window) {
   document.documentElement.classList.add('embedded-workspace');
-  import('./workspace-ui.js?v=2').catch(error => console.warn('Report components unavailable', error));
+  import('./workspace-ui.js?v=teacher-desk-3').catch(error => console.warn('Report components unavailable', error));
 }
 
 const $ = (selector) => document.querySelector(selector);
@@ -314,7 +314,7 @@ $('#subject-combobox').addEventListener('report-subject-choice', (event) => choo
 $('#course-plan-dropzone').addEventListener('report-upload', (event) => selectCoursePlanFile(event.detail));
 
 function chooseSubject(code) {
-  if (!SUBJECT_CODES.includes(code)) return;
+  if ($('#subject-select').disabled || !SUBJECT_CODES.includes(code)) return;
   subjectSelectionConfirmed = true;
   $('#subject-search').setCustomValidity('');
   $('#subject-select').value = code;
@@ -362,6 +362,7 @@ function configureExamDateField(subjectCode) {
 
 function onSubjectChange() {
   applySubjectSelection($('#subject-select').value);
+  updateDraftGuide();
   refreshPreview();
 }
 
@@ -793,6 +794,7 @@ function openQuickPreview() {
 }
 
 function changeView(id) {
+  if (id === 'new') updateDraftGuide();
   document.querySelectorAll('.view').forEach((view) => view.classList.toggle('active', view.id === `${id}-view`));
   if (id !== 'report') {
     document.querySelectorAll('.nav-item').forEach((item) => {
@@ -1331,6 +1333,7 @@ function saveFormDraft() {
 }
 
 function scheduleFormDraftSave() {
+  updateDraftGuide();
   if (editingReportSource) return;
   formHasUserInput = true;
   window.clearTimeout(formDraftSaveTimer);
@@ -1412,6 +1415,7 @@ function restoreGenerationRecovery() {
   if (!restored && checkpointRecord?.payload?.commonPayload) restored = applySavedFormData(checkpointRecord.payload.commonPayload);
   if (!restored) return;
   setDraftStatus('已恢复上次草稿', 'saved');
+  updateDraftGuide();
   const commonPayload = { ...collectFormData(), subjectCode: currentSubjectCode };
   const checkpoint = loadGenerationCheckpoint(commonPayload);
   if (checkpoint) {
@@ -1454,7 +1458,7 @@ function setPlanningSource(value, { preserveNotice = false } = {}) {
   $('#feedback-section-description').textContent = planningSource === 'upload'
     ? '课程规划来自上传文件；请单独记录本次课堂观察，系统会将两部分合并成完整报告。'
     : '像写微信反馈一样描述即可。系统会整理成报告与销售跟进话术。';
-  $('#teacher-notes-label').textContent = '核对后的课堂记录（也可直接填写）';
+  updateDraftGuide();
   $('#student-info-hint').textContent = planningSource === 'upload'
     ? '填写报告封面信息，课时和课次将从上传文件中自动读取。'
     : '只填写 AI 无法从课堂描述中可靠获取的信息。';
@@ -1541,7 +1545,7 @@ function setGenerationControlsLocked(locked, source = null) {
   activeGenerationSource = locked ? source : null;
   $('#generation-progress').hidden = !locked;
   $('#report-form').classList.toggle('generation-in-progress', locked);
-  document.querySelectorAll('#report-form input, #report-form select, #report-form textarea, [data-form-next], [data-form-module], [data-scenario-sample], #review-feedback, #manual-feedback, #quick-preview-report').forEach((control) => {
+  document.querySelectorAll('#report-form input, #report-form select, #report-form textarea, [data-form-next], [data-form-module], [data-scenario-sample], #subject-toggle, #review-feedback, #manual-feedback, #quick-preview-report').forEach((control) => {
     if (locked) {
       control.dataset.disabledBeforeGeneration = String(control.disabled);
       control.disabled = true;
@@ -1848,7 +1852,7 @@ function openGenerationChecklist() {
   const conflicts = getGenerationInputConflicts();
   $('#generation-conflict-summary').classList.toggle('hidden', conflicts.length === 0);
   $('#generation-conflict-summary').innerHTML = conflicts.length
-    ? `<strong>发现 ${conflicts.length} 项信息可能冲突</strong><p>自然语言记录与上方字段不一致。建议返回修改；如果继续生成，课程表的课时和课次仍以上方字段为准。</p>`
+    ? `<strong>发现 ${conflicts.length} 项信息可能冲突</strong><p>课堂记录与上方填写的信息不一致。建议返回修改。如果继续生成，课程规划的总课时仍以上方填写的数值为准。</p>`
     : '';
   $('#generation-checklist-content').innerHTML = [
     ...items.map((item) => `<div class="generation-checklist-item ${escapeHtml(item.status)}"><span>${escapeHtml(item.label)}</span><b>${escapeHtml(item.value)}</b></div>`),
@@ -1866,7 +1870,7 @@ function openGenerationChecklist() {
 
 function validateGenerationInputs() {
   const notice = $('#generation-notice');
-  for (const [selector, field, minimum, maximum] of [['#student-name', 'studentName', 1, 30], ['#teacher-notes', 'teacherNotes', 20, 6000]]) {
+  for (const [selector, field, minimum, maximum] of [['#student-name', 'studentName', 1, 30], ['#teacher-notes', 'teacherNotes', $('#teacher-notes').minLength, 6000]]) {
     const value = $(selector).value.trim();
     if (value.length < minimum || value.length > maximum) {
       const error = new Error('INVALID_INPUT');
@@ -1970,8 +1974,33 @@ function formatHistoryDate(value) {
   }).format(date);
 }
 
+// 只筛选当前账号已加载的报告。保留原卡片，避免打断打开中或重试中的操作。
+function filterHistoryReports() {
+  const normalize = (text) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  const query = normalize($('#history-search').value);
+  const cards = document.querySelectorAll('#history-list .history-card');
+  let count = 0;
+  for (const card of cards) {
+    card.hidden = !normalize(card.querySelector('h2').textContent).includes(query);
+    if (!card.hidden) count++;
+  }
+  $('#history-clear').hidden = !$('#history-search').value;
+  $('#history-count').textContent = query ? `匹配 ${count} / ${cards.length} 份` : `最近更新的 ${cards.length} 份报告`;
+  $('#history-no-match').hidden = count !== 0 || cards.length === 0;
+}
+
+$('#history-search').addEventListener('input', filterHistoryReports);
+$('#history-clear').addEventListener('click', () => {
+  const search = $('#history-search');
+  search.value = '';
+  search.dispatchEvent(new Event('input', { bubbles: true }));
+  search.focus();
+});
+
 async function loadHistoryReports() {
   const container = $('#history-list');
+  $('#history-filter').hidden = true;
+  $('#history-no-match').hidden = true;
   container.innerHTML = '<div class="history-empty">正在读取历史报告…</div>';
   try {
     const result = await requestReportJson('/api/reports', undefined, { method: 'GET', timeoutMs: 20000 });
@@ -1982,6 +2011,8 @@ async function loadHistoryReports() {
       return;
     }
     container.innerHTML = result.reports.map((report) => `<article class="history-card"><div><span class="history-chip">${escapeHtml(report.status === 'completed' ? '已完成' : report.status)}</span><h2>${escapeHtml(report.student_name)} · ${escapeHtml(report.subject)}</h2><p>更新于 ${escapeHtml(formatHistoryDate(report.updated_at))}</p></div><button type="button" class="secondary-btn" data-history-id="${escapeHtml(report.id)}">打开报告</button></article>`).join('');
+    $('#history-filter').hidden = false;
+    filterHistoryReports();
   } catch (error) {
     container.innerHTML = '<div class="history-empty" id="history-error-notice"></div>';
     showWorkflowError($('#history-error-notice'), error, 'history');
@@ -2268,6 +2299,31 @@ function restoreSchoolExams(data) {
 $('#add-school-exam').onclick = () => addSchoolExam();
 let reviewedFeedbackKey = '';
 
+// 同步回填、识别和手动编辑的摘要。仅展示实际输入，校验仍由生成流程处理。
+function updateDraftGuide() {
+  const notes = $('#teacher-notes');
+  const count = notes.value.trim().length;
+  const remaining = notes.minLength - count;
+  const counter = $('#notes-count');
+  counter.textContent = count === 0 ? `至少 ${notes.minLength} 字` :
+    remaining > 0 ? `还需 ${remaining} 字` : `${count} / ${notes.maxLength} 字`;
+  counter.classList.toggle('short', count > 0 && remaining > 0);
+  const feedback = feedbackInputs();
+  const hours = $('#total-hours').value.trim();
+  const summary = $('#student-name').value.trim() || '待填写姓名';
+  const record = needsFeedbackReview(feedback) ? '待识别或手动确认' : count ? `课堂记录 ${count} 字` : '待填写课堂记录';
+  const plan = planningSource === 'upload' && !uploadedCoursePlanConfirmed ? '待确认上传规划'
+    : hours ? `${hours} 小时` : '待安排课时';
+  for (const [key, detail] of Object.entries({ summary, feedback:record, plan })) {
+    const label = $(`#new-view [data-paper-chapter="${key}"] .step-detail`);
+    if (label && label.textContent !== detail) label.textContent = detail;
+  }
+}
+
+function needsFeedbackReview(feedback) {
+  return Boolean(feedback.internal || feedback.family) && reviewedFeedbackKey !== JSON.stringify(feedback);
+}
+
 function applyFeedbackPlanning(result) {
   if (planningSource !== 'ai') return '课程规划以上传文件为准。';
   const summary = [];
@@ -2326,6 +2382,7 @@ $('#manual-feedback').addEventListener('click', () => {
   $('#feedback-review-status').textContent = '已跳过识别，原反馈已保留。请在下方填写或核对课堂记录，再生成规划。';
   scheduleFormDraftSave();
   $('#teacher-notes').focus();
+  $('#teacher-notes').scrollIntoView({ block: 'center' });
 });
 
 $('#review-feedback').addEventListener('click', async () => {
@@ -2369,7 +2426,7 @@ $('#review-feedback').addEventListener('click', async () => {
     $('#group-feedback').open = false;
     if (result.schoolExams?.length) $('#school-exams').closest('details').open = true;
     const planning = applyFeedbackPlanning(result);
-    status.textContent = ['已整理课堂记录，请核对。', planning, ...(result.missing || [])].join(' ');
+    status.textContent = ['已识别反馈，请核对课堂记录。', planning, ...(result.missing || [])].join(' ');
     scheduleFormDraftSave();
     $('#teacher-notes').focus();
   } catch (error) {
@@ -2386,8 +2443,8 @@ $('#report-form').addEventListener('submit', async (event) => {
   const button = $('#generate-report');
   const notice = $('#generation-notice');
   const feedback = feedbackInputs();
-  if ((feedback.internal || feedback.family) && reviewedFeedbackKey !== JSON.stringify(feedback)) {
-    $('#feedback-review-status').textContent = '反馈尚未识别或已改动。请选择“识别反馈”，或跳过识别并手动填写课堂记录。';
+  if (needsFeedbackReview(feedback)) {
+    $('#feedback-review-status').textContent = '反馈尚未识别或已改动。请选择“识别反馈”，或点击“手动填写”跳过识别。';
     $('#group-feedback').open = true;
     revealFormField($('#review-feedback'));
     $('#review-feedback').focus();
@@ -2474,6 +2531,7 @@ $('#report-form').addEventListener('submit', async (event) => {
   }
 });
 document.querySelectorAll('[data-scenario-sample]').forEach((button) => button.addEventListener('click', () => {
+  if ($('#teacher-notes').value.trim() && !window.confirm('载入样例将替换课堂记录和辅导场景，是否继续？')) return;
   const scenario = resolvePlanningScenario(button.dataset.scenarioSample);
   manualPlanningFields.add('scenario');
   $('#planning-scenario').value = scenario;
@@ -3197,6 +3255,7 @@ document.addEventListener('click', async (event) => {
 });
 
 function initializeApp() {
+  updateDraftGuide();
   renderSatMathHoursInputs();
   populateSubjectSelect();
   const initialData = collectFormData();
