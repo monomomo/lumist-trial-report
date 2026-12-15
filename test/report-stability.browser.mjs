@@ -33,6 +33,7 @@ let reusableId = null;
 let failReuse = false;
 let failGeneration = false;
 let batchGate = null;
+let feedbackGate = null;
 let failSave = false;
 let failHistory = false;
 let uploadError = 'EMPTY_DOCUMENT';
@@ -59,7 +60,10 @@ await page.route('**/api/**', async (route) => {
     if (expireProfile) return route.fulfill({ status: 401, json: { error: 'UNAUTHORIZED' } });
     response = { accountId: 'mock-teacher', displayName: '测试老师' };
   }
-  else if (path === '/api/review-feedback') response = { scenario:'intensive', totalHours:30, focus:['knowledge_foundation'], examTraining:true, notes: input.teacherNotes, missing: ['请核对已有阶段测成绩，未测时可安排初测。'] };
+  else if (path === '/api/review-feedback') {
+    await feedbackGate?.promise;
+    response = { scenario:'intensive', totalHours:30, focus:['knowledge_foundation'], examTraining:true, notes: input.teacherNotes, missing: ['请核对已有阶段测成绩，未测时可安排初测。'] };
+  }
   else if (path === '/api/reports/reuse') {
     if (failReuse) return route.abort('failed');
     response = { id: reusableId };
@@ -105,9 +109,7 @@ await page.route('**/api/**', async (route) => {
 
 async function showFormModule(module) {
   if (module === 'review') return;
-  const paper = page.locator('.view.active .paper-rail');
-  const chapter = { student:'summary', feedback:'feedback', planning:'plan' }[module];
-  await paper.locator(`[data-paper-chapter="${chapter}"]`).click();
+  await page.locator(`.view.active #form-${module}`).scrollIntoViewIfNeeded();
   if (module === 'student') await page.locator('#draft-student + details').evaluate(details => { details.open = true; });
   if (module === 'feedback') await page.locator('details:has(.feedback-review)').evaluate(details => { details.open = true; });
 }
@@ -125,8 +127,26 @@ async function submit() {
 
 try {
   await page.goto((process.env.REPORT_TEST_URL || 'http://localhost:3011') + '/report/index.html', { waitUntil: 'domcontentloaded' });
+  await page.locator('#draft-summary').waitFor();
   assert.equal(await page.locator('#planning-scenario').inputValue(), '');
   assert.deepEqual(await page.locator('#new-view .draft-title').allTextContents(), ['学生信息', '试听反馈', '课程规划']);
+  assert.equal(await page.locator('#new-view .paper-rail, .form-module-nav').count(), 0);
+  const feedbackField = page.locator('#feedback-internal');
+  const initialHeight = (await feedbackField.boundingBox()).height;
+  const feedbackText = '随堂练习：能画出函数图像，还需检查端点。\n'.repeat(8);
+  await feedbackField.fill(feedbackText);
+  assert.ok((await feedbackField.boundingBox()).height > initialHeight);
+  await page.getByRole('button', { name:'展开编辑内部群反馈' }).click();
+  await page.getByRole('dialog', { name:'内部群反馈' }).waitFor();
+  await feedbackField.press('End');
+  await feedbackField.press('Enter');
+  await page.keyboard.insertText('补充课堂观察。');
+  await page.keyboard.press('Escape');
+  await page.locator('.writing-field > label #feedback-internal').waitFor();
+  assert.equal(await feedbackField.inputValue(), feedbackText + '\n补充课堂观察。');
+  await feedbackField.fill('');
+  assert.equal((await feedbackField.boundingBox()).height, initialHeight);
+  console.log('PASS: native feedback grows, expands in place and keeps edits on Escape');
   console.log('Opened report form');
   const sidebarWidth = (await page.locator('.sidebar').boundingBox()).width;
   await page.getByRole('button', { name:'收起导航' }).click();
@@ -188,8 +208,13 @@ try {
   await showFormModule('feedback');
   await page.locator('#teacher-notes').fill('');
   await page.locator('#feedback-family').fill(input.teacherNotes);
+  feedbackGate = Promise.withResolvers();
   await page.locator('#review-feedback').click();
+  assert.equal(await page.locator('.writing-expand:disabled').count(), 3);
+  feedbackGate.resolve();
+  feedbackGate = null;
   await page.locator('#feedback-review-status').getByText(/可安排初测/).waitFor();
+  assert.equal(await page.locator('.writing-expand:disabled').count(), 0);
   assert.equal(await page.locator('#teacher-notes').inputValue(), input.teacherNotes);
   assert.equal(await page.locator('#group-feedback').evaluate(node => node.open), false);
   await page.locator('#group-feedback summary').filter({ hasText:'查看或修改原始群反馈' }).click();
@@ -201,7 +226,8 @@ try {
   await requestGeneration();
   await page.locator('[data-checklist-action="confirm"]').click();
   await page.getByText('正在制定阶段规划', { exact:true }).waitFor();
-  assert.equal(await page.locator('[data-form-module="planning"]').isDisabled(), true);
+  assert.equal(await page.locator('#planning-scenario').isDisabled(), true);
+  assert.equal(await page.locator('.writing-expand:disabled').count(), 3);
   assert.equal(await page.locator('#generation-notice').isVisible(), false);
   const savedBatch = page.waitForResponse(response => response.url().endsWith('/api/reports') && response.request().method() === 'PATCH');
   batchGate.plan.resolve();
@@ -707,17 +733,61 @@ try {
     await options.getByText('没有匹配的科目').waitFor();
     await page.keyboard.press('Escape');
     await options.waitFor({ state:'hidden' });
-    await desk.locator('#new-view [data-paper-chapter="feedback"]').click();
+    assert.equal(await desk.locator('#new-view .paper-rail, .form-module-nav').count(), 0);
+    assert.equal((await desk.locator('#draft-feedback').boundingBox()).width, (await desk.locator('#new-view .topbar').boundingBox()).width);
+    const family = control('feedback-family');
+    const shortHeight = (await family.boundingBox()).height;
+    const longFeedback = '今天通过数形结合分析了函数的变化规律。\n'.repeat(32);
+    await family.fill(longFeedback);
+    const inlineHeight = (await family.boundingBox()).height;
+    assert.ok(inlineHeight > shortHeight && inlineHeight < 844 / 2);
+    const expand = desk.getByRole('button', { name:'展开编辑学生群反馈' });
+    await expand.click();
+    const writing = desk.getByRole('dialog', {name:'学生群反馈'});
+    await writing.waitFor();
+    assert.ok(await family.evaluate(node => node === document.activeElement));
+    assert.ok((await family.boundingBox()).height > inlineHeight);
+    await family.fill(longFeedback + '课后复习。');
+    await writing.getByRole('button', { name:'完成' }).click();
+    await desk.locator('.writing-field > label [data-ui-control="feedback-family"]').waitFor();
+    assert.ok(await expand.evaluate(node => node === document.activeElement));
+    assert.equal(await family.inputValue(), longFeedback + '课后复习。');
+    assert.equal(await desk.locator('#feedback-family').inputValue(), await family.inputValue());
+    await family.fill('');
+    assert.equal((await family.boundingBox()).height, shortHeight);
     await control('feedback-internal').fill('老师填写的原始反馈');
     await control('manual-feedback').click();
     assert.equal(await desk.locator('.recommended-feedback-import').evaluate(node => node.open), false);
     assert.ok(await control('teacher-notes').evaluate(node => node.matches(':focus')));
+    if (width === 375) {
+      // 让自动保存覆盖整个上限，刷新后检查回填、换行、计数和可滚动范围。
+      const fullNotes = '课堂观察与建议。\n'.repeat(700).slice(0, 6000);
+      await desk.locator('#draft-status').evaluate(status => {
+        // 上次自动保存的提示可能仍然可见，只等待本轮保存完成。
+        const observer = new MutationObserver(() => {
+          if (status.dataset.state !== 'saved') return;
+          observer.disconnect();
+          status.dataset.testSaved = 'true';
+        });
+        observer.observe(status, { childList:true });
+      });
+      await control('teacher-notes').fill(fullNotes);
+      await desk.locator('#draft-status[data-test-saved]').waitFor();
+      await page.reload();
+      await desk.locator('#draft-status').filter({ hasText:'已恢复上次草稿' }).waitFor();
+      await page.waitForFunction(text =>
+        document.querySelector('iframe').contentDocument.querySelector('[data-ui-control="teacher-notes"]')?.value === text, fullNotes);
+      assert.equal(await desk.locator('#notes-count').textContent(), '6000 / 6000 字');
+      assert.ok(await control('teacher-notes').evaluate(el => el.clientHeight > 200 && el.scrollHeight > el.clientHeight));
+      // 重新收起恢复的群反馈，再验证下方短文本和重开流程。
+      await control('manual-feedback').click();
+    }
     await control('teacher-notes').fill('课堂记录');
     assert.equal(await desk.locator('#notes-count').textContent(), '还需 16 字');
     await desk.locator('.recommended-feedback-import summary').click();
     assert.equal(await control('feedback-internal').inputValue(), '老师填写的原始反馈');
-    await desk.locator('#new-view [data-paper-chapter="plan"]').click();
-    await desk.locator('#new-view [data-paper-chapter="plan"][aria-current]').waitFor();
+    await desk.locator('#draft-plan').scrollIntoViewIfNeeded();
+    assert.ok(await desk.locator('#draft-plan').isVisible());
     assert.ok(await desk.locator('html').evaluate(root => root.scrollWidth <= root.clientWidth));
     await desk.getByRole('menuitem', { name:'历史报告' }).click();
     // 历史列表异步插入，等待可见的代理按钮，避免定位到即将隐藏的原生按钮。
@@ -749,11 +819,19 @@ try {
     await editor.locator('footer .report-ui-host').getByRole('button', { name:'取消', exact:true }).click();
     await editor.waitFor({ state:'hidden' });
     console.log(`PASS: subject search, stage menu and plan dialog at ${width}px`);
+    const savedNotes = await desk.locator('#teacher-notes').inputValue();
+    const savedCount = await desk.locator('#notes-count').textContent();
     await control('regenerate-report').click();
     await desk.getByRole('button', { name:'更新报告', exact:true }).waitFor();
+    assert.equal(await desk.locator('#report-view .paper-rail:visible, #report-view .paper-mobile-controls:visible').count(), 0);
+    assert.equal((await desk.locator('#draft-feedback').boundingBox()).width, (await desk.locator('#report-view .paper-workspace').boundingBox()).width);
     const original = await control('teacher-notes').inputValue();
     const editedNotes = original + '补充学生在课堂上独立解决的问题。';
+    await desk.getByRole('button', { name:'展开编辑课堂记录' }).click();
     await control('teacher-notes').fill(editedNotes);
+    await page.keyboard.press('Escape');
+    await desk.locator('.writing-field > label #teacher-notes').waitFor({ state:'attached' });
+    assert.equal(await desk.locator('#teacher-notes').inputValue(), editedNotes);
     const navigateAway = () => desk.getByRole('menuitem', { name:'新建试听报告' }).click();
     let prompt = '';
     page.once('dialog', async dialog => {
@@ -768,8 +846,16 @@ try {
     await control('regenerate-report').waitFor();
     await control('regenerate-report').click();
     await desk.getByRole('button', { name:'更新报告', exact:true }).waitFor();
+    if (width === 1366) {
+      await control('teacher-notes').fill('临时修改内容');
+      page.once('dialog', dialog => dialog.accept());
+    }
     await navigateAway();
     await desk.locator('#new-view.active').waitFor();
+    await desk.locator('#new-view .notes-field').waitFor();
+    assert.equal(await desk.locator('#notes-count').textContent(), savedCount);
+    await page.waitForFunction(notes =>
+      document.querySelector('iframe').contentDocument.querySelector('[data-ui-control="teacher-notes"]').value === notes, savedNotes);
     console.log(`PASS: embedded workspace navigation, manual feedback and history editing at ${width}px`);
   }
   // 320px 下成绩分制可能换行，切换焦点后相邻的语言考试选中项仍需完整可见。

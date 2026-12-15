@@ -108,6 +108,9 @@ function sync(native) {
     step: native.getAttribute('step'),
     type: native.type,
     rows: native.rows,
+    // 旧浏览器由组件计算行高，移动到大窗时恢复为占满正文区。
+    autoSize: native.tagName === 'TEXTAREA' && !CSS.supports('field-sizing: content')
+      && native.matches('.writing-field > label > textarea'),
     readOnly: native.readOnly,
     inputMode: native.inputMode,
     expanded: native.getAttribute('aria-expanded'),
@@ -222,6 +225,7 @@ function Field({ handle, props }) {
   const Text = props.tag === 'TEXTAREA' ? Input.TextArea : Input;
   return <Text
     {...common}
+    {...(props.autoSize ? { autoSize: { minRows: props.rows, maxRows: native.id === 'teacher-notes' ? 16 : 12 } } : {})}
     className={props.classes}
     type={props.tag === 'INPUT' ? props.type : undefined}
     value={value}

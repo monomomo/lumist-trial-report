@@ -652,7 +652,6 @@ body.modal-open { overflow:hidden; }
 .phase-route > div > .here { color:#2c2513; background:#ffc928; }
 
 #new-view .workspace { display:block; }
-#report-form { display:grid; grid-template-columns:180px minmax(0,1fr); gap:28px; align-items:start; }
 .form-module-main { min-width:0; }
 [data-form-panel][hidden],.module-nav button[hidden] { display:none; }
 .module-nav { display:grid; gap:6px; padding:6px; border:1px solid #e9ddba; border-radius:12px; background:#f8f1dc; }
@@ -660,9 +659,6 @@ body.modal-open { overflow:hidden; }
 .module-nav button:hover { background:#fffbef; }
 .module-nav button[aria-current] { background:#fff; border-color:#d8bc67; color:#483307; }
 .module-nav button span,.module-nav button small { font-size:11px; color:#7b652e; }
-.form-module-nav button span { display:grid; place-items:center; flex:0 0 25px; height:25px; border-radius:50%; background:#fff; }
-.form-module-nav button[aria-current] span { background:#ffdf76; color:#443000; font-weight:800; }
-.form-module-nav { position:sticky; top:16px; }
 .module-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:20px; }
 .module-actions button { width:auto; margin:0; }
 .form-review-summary { display:grid; gap:8px; }
@@ -681,8 +677,6 @@ body.modal-open { overflow:hidden; }
   .sidebar nav { display:flex; gap:4px; }
   .sidebar nav .nav-item { height:auto; min-height:40px; padding:6px 8px; font-size:13px; }
   .sidebar nav .nav-item::after { content:none; }
-  #report-form { grid-template-columns:minmax(0,1fr); gap:14px; }
-  .form-module-nav { position:static; grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media screen and (max-width:600px) {
   .report-module-nav { grid-template-columns:repeat(3,minmax(0,1fr)); }
@@ -729,7 +723,6 @@ body.modal-open { overflow:hidden; }
 .generation-progress progress { display:block; width:100%; height:6px; accent-color:#ad7500; }
 .generation-progress progress:indeterminate { visibility:hidden; }
 .generation-in-progress #generate-report,.generation-in-progress #generation-notice:not(.error) { display:none; }
-.form-module-nav button:disabled { cursor:default; }
 @media (prefers-reduced-motion:reduce) { .generation-spinner { animation:none; } }
 
 .quality-notice-header,.editor-disclosure { list-style:none; cursor:pointer; }

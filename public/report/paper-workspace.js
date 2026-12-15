@@ -72,10 +72,9 @@ export function mountPaperWorkspace({
     return details;
   }
 
-  const formLabels = { summary:'学生信息', feedback:'试听反馈', plan:'课程规划' };
-  const summary = paper(formLabels.summary, '01', 'draft-summary');
-  const observation = paper(formLabels.feedback, '02', 'draft-feedback');
-  const plan = paper(formLabels.plan, '03', 'draft-plan');
+  const summary = paper('学生信息', '01', 'draft-summary');
+  const observation = paper('试听反馈', '02', 'draft-feedback');
+  const plan = paper('课程规划', '03', 'draft-plan');
   const student = $('#form-student');
   const feedback = $('#form-feedback');
   const planning = $('#form-planning');
@@ -109,6 +108,36 @@ export function mountPaperWorkspace({
   sourceNotes.before(conclusion, feedbackImport, feedbackReview.querySelector('#feedback-review-status'));
   sourceNotes.after(element('p', 'paper-help', '请核对课堂记录，再到第 3 步确认课程规划。'));
 
+  // 展开时沿用同一个输入框和代理，让校验、撤销和草稿保存继续使用原有事件。
+  function mountWritingField(input, title) {
+    const label = input.closest('label');
+    const field = element('div', 'writing-field');
+    const dialog = element('dialog', 'writing-dialog');
+    dialog.setAttribute('aria-label', title);
+    const done = button('完成', () => dialog.close(), 'writing-done');
+    const expand = button('展开编辑', () => {
+      if (input.disabled || dialog.open) return;
+      field.style.minHeight = `${field.offsetHeight}px`;
+      input.style.removeProperty('height');
+      dialog.prepend(label);
+      dialog.showModal();
+      label.querySelector('textarea:not(.report-ui-native)')?.focus({ preventScroll: true });
+    }, 'writing-expand');
+    expand.setAttribute('aria-label', `展开编辑${title}`);
+    expand.setAttribute('aria-haspopup', 'dialog');
+    dialog.addEventListener('close', () => {
+      field.prepend(label);
+      field.style.removeProperty('min-height');
+      expand.focus({ preventScroll: true });
+    });
+    label.before(field);
+    field.append(label, expand, dialog);
+    dialog.append(done);
+  }
+  mountWritingField($('#feedback-internal'), '内部群反馈');
+  mountWritingField($('#feedback-family'), '学生群反馈');
+  mountWritingField($('#teacher-notes'), '课堂记录');
+
   const draftContent = $('.form-module-main');
   draftContent.prepend(summary, observation, plan);
   summary.append(student);
@@ -125,9 +154,9 @@ export function mountPaperWorkspace({
 
   function stickyOffset(view) {
     const chrome = view.querySelector('.paper-chrome');
-    const compactNav = view.querySelector('.paper-mobile-controls, .paper-rail');
+    const compactNav = view.querySelector('.paper-mobile-controls');
     const headerHeight = getComputedStyle(chrome).position === 'sticky' ? chrome.offsetHeight : 0;
-    return headerHeight + (matchMedia('(max-width:1050px)').matches ? compactNav.offsetHeight : 0);
+    return headerHeight + (compactNav?.offsetHeight || 0);
   }
 
   let jumpSequence = 0;
@@ -151,28 +180,36 @@ export function mountPaperWorkspace({
     });
   }
 
-  function workspace(view, host, options) {
+  // 新建与修改资料直接使用整行表单，目录只跟随已经生成的报告。
+  function mountToolbar(view, chrome) {
+    view.classList.add('paper-view');
+    chrome.classList.add('paper-chrome');
+    const updateOffset = () => {
+      view.style.setProperty('--paper-toolbar-height', `${chrome.offsetHeight}px`);
+      view.style.setProperty('--paper-scroll-offset', `${stickyOffset(view) + 14}px`);
+    };
+    const observer = new ResizeObserver(updateOffset);
+    observer.observe(chrome);
+    const controls = view.querySelector('.paper-mobile-controls');
+    if (controls) observer.observe(controls);
+  }
+
+  function mountReportDirectory(host, options) {
     const wrapper = element('div', 'paper-workspace');
     const rail = element('nav', 'paper-rail');
-    const draft = view.id === 'new-view';
-    rail.setAttribute('aria-label', draft ? '填写导航' : '报告内目录');
+    rail.setAttribute('aria-label', '报告内目录');
     const select = element('select', 'paper-mobile-nav');
     select.setAttribute('aria-label', '报告内目录');
-    if (!draft) host.before(select);
+    host.before(select);
     host.before(wrapper);
     wrapper.append(rail, host);
     const buttons = new Map();
-    rail.append(element('p', 'paper-nav-label', draft ? '填写导航' : '报告目录'));
+    rail.append(element('p', 'paper-nav-label', '报告目录'));
     let selected = options[0][0];
     for (const [key, label] of options) {
       if (key === 'quality') rail.append(element('p', 'paper-nav-label paper-nav-divider', '内部工具'));
       select.add(new Option(label, key));
-      // 填写导航带动态摘要，直接保留按钮内容，避免被通用按钮代理转为纯文本。
-      const entry = button(label, () => activate(key), draft ? 'draft-step' : 'paper-nav-item');
-      if (draft) {
-        entry.setAttribute('aria-controls', 'draft-' + key);
-        entry.append(element('small', 'step-detail'));
-      }
+      const entry = button(label, () => activate(key), 'paper-nav-item');
       entry.dataset.paperChapter = key;
       buttons.set(key, entry);
       rail.append(entry);
@@ -193,43 +230,11 @@ export function mountPaperWorkspace({
       option[2]();
     }
     select.addEventListener('change', () => activate(select.value));
-    view.classList.add('paper-view');
-    const chrome = view.querySelector('.paper-chrome, .topbar');
-    const toolbarObserver = new ResizeObserver(() => {
-      view.style.setProperty('--paper-toolbar-height', `${chrome.getBoundingClientRect().height}px`);
-      view.style.setProperty('--paper-scroll-offset', `${stickyOffset(view) + 14}px`);
-    });
-    toolbarObserver.observe(chrome);
-    if (draft) toolbarObserver.observe(rail);
     highlight(selected);
-    // 修改资料时，桌面目录与移动端下拉仅保留表单中可跳转的章节。
-    function showFormChapters(editing) {
-      for (const [index, [key, label]] of options.entries()) {
-        const entry = buttons.get(key);
-        const option = select.options[index];
-        entry.hidden = option.hidden = editing ? !formLabels[key] : key === 'feedback';
-        entry.textContent = option.text = editing ? formLabels[key] || label : label;
-      }
-      rail.firstElementChild.textContent = editing ? '填写导航' : '报告目录';
-    }
-    if (!draft) showFormChapters(false);
-    return { highlight, activate, showFormChapters, current: () => selected };
+    return { highlight, activate, current: () => selected };
   }
 
-  const draftNav = workspace($('#new-view'), $('.workspace'), [
-    ['summary', formLabels.summary, () => jump(summary)],
-    ['feedback', formLabels.feedback, () => jump(observation)],
-    ['plan', formLabels.plan, () => jump(plan)],
-  ]);
-  form.addEventListener('focusin', (event) => {
-    const panel = event.target.closest('[data-form-panel]');
-    if (panel && panel.dataset.formPanel !== 'review') {
-      const chapter = panel === feedback ? 'feedback' : 'summary';
-      (sourceSnapshot ? reportNav : draftNav).highlight(panel === planning ? 'plan' : chapter);
-    }
-  });
-  $('#new-view .topbar').classList.add('paper-chrome');
-  toolbar.classList.add('paper-chrome');
+  mountToolbar($('#new-view'), $('#new-view .topbar'));
   $('.report-module-nav').hidden = true;
   const modeButton = button('家长版预览', () => {
     if (currentMode() === 'layout') setMode('preview');
@@ -265,10 +270,9 @@ export function mountPaperWorkspace({
     jump($(selector));
   }
 
-  const reportNav = workspace(reportView, reportBody, [
-    ['summary', '试听总结', () => sourceSnapshot ? jump(summary) : goToChapter('.summary-page')],
-    ['feedback', formLabels.feedback, () => jump(observation)],
-    ['plan', '课程规划', () => sourceSnapshot ? jump(plan) : goToChapter('.reference-plan-page')],
+  const reportNav = mountReportDirectory(reportBody, [
+    ['summary', '试听总结', () => goToChapter('.summary-page')],
+    ['plan', '课程规划', () => goToChapter('.reference-plan-page')],
     ['cover', '报告封面', () => goToChapter('.cover-page')],
     ['contents', '报告目录', () => goToChapter('.report-contents-page')],
     ['promotion', '机构介绍与高分案例', () => goToChapter('#report-promotion')],
@@ -348,12 +352,11 @@ export function mountPaperWorkspace({
       if (currentMode() === 'other') setMode('layout');
       sourceSnapshot = snapshot;
       sourceEditBaseline = currentSourceInput();
-      reportNav.showFormChapters(true);
       reportView.classList.add('paper-source-editing');
       sourceHost.append(form);
       $('.report-actions').append(generate);
       generate.textContent = '更新报告';
-      reportNav.activate(reportNav.current() === 'plan' ? 'plan' : 'summary');
+      jump(reportNav.current() === 'plan' ? plan : summary);
     } catch (error) {
       reportError(error);
     } finally {
@@ -374,7 +377,6 @@ export function mountPaperWorkspace({
     const snapshot = sourceSnapshot;
     sourceSnapshot = null;
     sourceEditBaseline = '';
-    reportNav.showFormChapters(false);
     reportView.classList.remove('paper-source-editing');
     originalFormHost.append(form);
     draftToolbar.append(generate);
@@ -410,6 +412,7 @@ export function mountPaperWorkspace({
   const mobileControls = element('div', 'paper-mobile-controls');
   mobileNavigation.before(mobileControls);
   mobileControls.append(mobileNavigation);
+  mountToolbar(reportView, toolbar);
   const zoomControls = element('div', 'paper-zoom');
   zoomControls.setAttribute('role', 'group');
   zoomControls.setAttribute('aria-label', '报告缩放');
@@ -523,30 +526,21 @@ export function mountPaperWorkspace({
     scrollFrame = requestAnimationFrame(() => {
       scrollFrame = 0;
       if (jumpInProgress) return;
-      const draftView = $('#new-view');
-      const inDraft = draftView.classList.contains('active');
-      const view = inDraft ? draftView : reportView;
-      if (!view.classList.contains('active')) return;
-      if (!inDraft && !sourceSnapshot && currentMode() === 'other') return;
-      const nav = inDraft ? draftNav : reportNav;
-      const marker = stickyOffset(view) + Math.min(innerHeight * 0.16, 115);
-      const candidates = inDraft || sourceSnapshot
-        ? [[summary, 'summary'], [observation, 'feedback'], [plan, 'plan']]
-        : [...documentPages.querySelectorAll('.report-page')].map(page => [page, chapterForPage(page)]);
+      if (!reportView.classList.contains('active') || sourceSnapshot || currentMode() === 'other') return;
+      const marker = stickyOffset(reportView) + Math.min(innerHeight * 0.16, 115);
       const quality = $('#report-quality-notice');
       const qualityBounds = quality.getBoundingClientRect();
-      if (!inDraft && !sourceSnapshot && quality.querySelector('details[open]') && qualityBounds.top <= marker && qualityBounds.bottom >= marker) {
-        if (nav.current() !== 'quality') nav.highlight('quality');
+      if (quality.querySelector('details[open]') && qualityBounds.top <= marker && qualityBounds.bottom >= marker) {
+        if (reportNav.current() !== 'quality') reportNav.highlight('quality');
         return;
       }
       let chapter = null;
-      for (const [page, key] of candidates) {
+      for (const page of documentPages.querySelectorAll('.report-page')) {
         if (!page.getClientRects().length) continue;
         if (page.getBoundingClientRect().top > marker) break;
-        chapter = key;
+        chapter = chapterForPage(page);
       }
-      if (inDraft && !chapter) chapter = 'summary';
-      if (chapter && chapter !== nav.current()) nav.highlight(chapter);
+      if (chapter && chapter !== reportNav.current()) reportNav.highlight(chapter);
     });
   }
   window.addEventListener('scroll', syncChapterOnScroll, { passive: true });

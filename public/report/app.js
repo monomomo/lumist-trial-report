@@ -1,4 +1,4 @@
-import { mountPaperWorkspace } from './paper-workspace.js?v=teacher-desk-3';
+import { mountPaperWorkspace } from './paper-workspace.js?v=teacher-desk-4';
 import { cloneCoursePlan, calculateTotalHours, validateCoursePlan, moveItem } from './course-plan-utils.js?v=teacher-desk-3';
 import { SUBJECT_CODES, SUBJECT_CATALOG, resolveSubject, validateSubjectScores } from './catalog.js';
 import { createSubjectViewModel, normalizeTeacherProfile, buildFallbackReport, resolveTargetScore } from './report-domain.js';
@@ -17,7 +17,7 @@ import { waitForPrintImage } from './export-utils.js';
 
 if (window.parent !== window) {
   document.documentElement.classList.add('embedded-workspace');
-  import('./workspace-ui.js?v=teacher-desk-3').catch(error => console.warn('Report components unavailable', error));
+  import('./workspace-ui.js?v=teacher-desk-4').catch(error => console.warn('Report components unavailable', error));
 }
 
 const $ = (selector) => document.querySelector(selector);
@@ -362,7 +362,7 @@ function configureExamDateField(subjectCode) {
 
 function onSubjectChange() {
   applySubjectSelection($('#subject-select').value);
-  updateDraftGuide();
+  updateNotesCount();
   refreshPreview();
 }
 
@@ -794,7 +794,7 @@ function openQuickPreview() {
 }
 
 function changeView(id) {
-  if (id === 'new') updateDraftGuide();
+  if (id === 'new') updateNotesCount();
   document.querySelectorAll('.view').forEach((view) => view.classList.toggle('active', view.id === `${id}-view`));
   if (id !== 'report') {
     document.querySelectorAll('.nav-item').forEach((item) => {
@@ -1333,7 +1333,7 @@ function saveFormDraft() {
 }
 
 function scheduleFormDraftSave() {
-  updateDraftGuide();
+  updateNotesCount();
   if (editingReportSource) return;
   formHasUserInput = true;
   window.clearTimeout(formDraftSaveTimer);
@@ -1415,7 +1415,7 @@ function restoreGenerationRecovery() {
   if (!restored && checkpointRecord?.payload?.commonPayload) restored = applySavedFormData(checkpointRecord.payload.commonPayload);
   if (!restored) return;
   setDraftStatus('已恢复上次草稿', 'saved');
-  updateDraftGuide();
+  updateNotesCount();
   const commonPayload = { ...collectFormData(), subjectCode: currentSubjectCode };
   const checkpoint = loadGenerationCheckpoint(commonPayload);
   if (checkpoint) {
@@ -1458,7 +1458,7 @@ function setPlanningSource(value, { preserveNotice = false } = {}) {
   $('#feedback-section-description').textContent = planningSource === 'upload'
     ? '课程规划来自上传文件；请单独记录本次课堂观察，系统会将两部分合并成完整报告。'
     : '像写微信反馈一样描述即可。系统会整理成报告与销售跟进话术。';
-  updateDraftGuide();
+  updateNotesCount();
   $('#student-info-hint').textContent = planningSource === 'upload'
     ? '填写报告封面信息，课时和课次将从上传文件中自动读取。'
     : '只填写 AI 无法从课堂描述中可靠获取的信息。';
@@ -1545,7 +1545,7 @@ function setGenerationControlsLocked(locked, source = null) {
   activeGenerationSource = locked ? source : null;
   $('#generation-progress').hidden = !locked;
   $('#report-form').classList.toggle('generation-in-progress', locked);
-  document.querySelectorAll('#report-form input, #report-form select, #report-form textarea, [data-form-next], [data-form-module], [data-scenario-sample], #subject-toggle, #review-feedback, #manual-feedback, #quick-preview-report').forEach((control) => {
+  document.querySelectorAll('#report-form input, #report-form select, #report-form textarea, [data-form-next], .writing-expand, [data-scenario-sample], #subject-toggle, #review-feedback, #manual-feedback, #quick-preview-report').forEach((control) => {
     if (locked) {
       control.dataset.disabledBeforeGeneration = String(control.disabled);
       control.disabled = true;
@@ -1588,7 +1588,7 @@ function confirmUploadedCoursePlan(coursePlan) {
   const confirmButton = $('#course-plan-upload-review [data-upload-action="confirm"]');
   if (confirmButton) confirmButton.textContent = '课程规划已确认';
   setPlanningSource('upload');
-  $('#teacher-notes').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('#teacher-notes').closest('label').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function collectUploadedCoursePlan() {
@@ -1812,10 +1812,6 @@ function renderFormReview() {
 function showFormModule(module, { focus = false } = {}) {
   const panel = $(`#form-${module}`);
   if (!panel?.matches('[data-form-panel]')) return;
-  document.querySelectorAll('[data-form-module]').forEach((button) => {
-    if (button.dataset.formModule === module) button.setAttribute('aria-current', 'step');
-    else button.removeAttribute('aria-current');
-  });
   if (module === 'review') renderFormReview();
   if (focus) {
     const heading = panel.querySelector('h2');
@@ -1830,12 +1826,12 @@ function revealFormField(field) {
   if (!module) return;
   showFormModule(module);
   if (field.closest('details')) field.closest('details').open = true;
-  field.scrollIntoView({ block: 'center' });
+  (field.closest('.writing-field') || field).scrollIntoView({ block: 'center' });
 }
 
 $('#report-form').addEventListener('click', (event) => {
-  const button = event.target.closest('[data-form-module], [data-form-next]');
-  if (button) showFormModule(button.dataset.formModule || button.dataset.formNext, { focus: true });
+  const button = event.target.closest('[data-form-next]');
+  if (button) showFormModule(button.dataset.formNext, { focus: true });
 });
 
 function closeGenerationChecklist(confirmed) {
@@ -2293,14 +2289,35 @@ function addSchoolExam(item = {}) {
 function restoreSchoolExams(data) {
   $('#school-exams').replaceChildren();
   $('#teacher-notes').value = String(data.teacherNotes || '').split('\n').filter(line => !line.startsWith('【校内考试】')).join('\n');
+  updateNotesCount();
   const exams = Array.isArray(data.schoolExams) ? data.schoolExams : schoolExamsFromNotes(data.teacherNotes);
   exams.forEach(addSchoolExam);
 }
 $('#add-school-exam').onclick = () => addSchoolExam();
 let reviewedFeedbackKey = '';
 
-// 同步回填、识别和手动编辑的摘要。仅展示实际输入，校验仍由生成流程处理。
-function updateDraftGuide() {
+// 独立报告页没有组件代理。旧浏览器在回填、编辑和可用宽度变化时按正文重新测量。
+function fitNativeWritingFields() {
+  const fields = Array.from(document.querySelectorAll('.writing-field > label > textarea:not(.report-ui-native)'))
+    .filter(input => input.clientWidth);
+  const offsets = fields.map(input => input.scrollTop);
+  fields.forEach(input => { input.style.height = 'auto'; });
+  const heights = fields.map(input => input.scrollHeight + input.offsetHeight - input.clientHeight);
+  fields.forEach((input, index) => {
+    input.style.height = `${heights[index]}px`;
+    input.scrollTop = offsets[index];
+  });
+}
+
+const nativeSizingFallback = !CSS.supports('field-sizing: content') && window.parent === window;
+if (nativeSizingFallback) {
+  const writingObserver = new ResizeObserver(() => requestAnimationFrame(fitNativeWritingFields));
+  for (const field of document.querySelectorAll('#form-feedback .textarea-label')) writingObserver.observe(field);
+}
+
+// 草稿恢复、识别回填和手动编辑共用课堂记录的字数提示。
+function updateNotesCount() {
+  if (nativeSizingFallback) requestAnimationFrame(fitNativeWritingFields);
   const notes = $('#teacher-notes');
   const count = notes.value.trim().length;
   const remaining = notes.minLength - count;
@@ -2308,16 +2325,6 @@ function updateDraftGuide() {
   counter.textContent = count === 0 ? `至少 ${notes.minLength} 字` :
     remaining > 0 ? `还需 ${remaining} 字` : `${count} / ${notes.maxLength} 字`;
   counter.classList.toggle('short', count > 0 && remaining > 0);
-  const feedback = feedbackInputs();
-  const hours = $('#total-hours').value.trim();
-  const summary = $('#student-name').value.trim() || '待填写姓名';
-  const record = needsFeedbackReview(feedback) ? '待识别或手动确认' : count ? `课堂记录 ${count} 字` : '待填写课堂记录';
-  const plan = planningSource === 'upload' && !uploadedCoursePlanConfirmed ? '待确认上传规划'
-    : hours ? `${hours} 小时` : '待安排课时';
-  for (const [key, detail] of Object.entries({ summary, feedback:record, plan })) {
-    const label = $(`#new-view [data-paper-chapter="${key}"] .step-detail`);
-    if (label && label.textContent !== detail) label.textContent = detail;
-  }
 }
 
 function needsFeedbackReview(feedback) {
@@ -2381,8 +2388,8 @@ $('#manual-feedback').addEventListener('click', () => {
   $('#group-feedback').open = false;
   $('#feedback-review-status').textContent = '已跳过识别，原反馈已保留。请在下方填写或核对课堂记录，再生成规划。';
   scheduleFormDraftSave();
-  $('#teacher-notes').focus();
-  $('#teacher-notes').scrollIntoView({ block: 'center' });
+  $('#teacher-notes').focus({ preventScroll: true });
+  revealFormField($('#teacher-notes'));
 });
 
 $('#review-feedback').addEventListener('click', async () => {
@@ -2405,6 +2412,9 @@ $('#review-feedback').addEventListener('click', async () => {
   const previousNotes = $('#teacher-notes').value;
   if (previousNotes.trim() && !window.confirm('识别结果将替换当前核对记录。是否继续？')) return;
   const button = $('#review-feedback');
+  // 返回识别结果会折叠原始反馈，等待期间避免在将被折叠的区域打开模态编辑器。
+  const expandButtons = document.querySelectorAll('#report-form .writing-expand');
+  expandButtons.forEach(control => { control.disabled = true; });
   button.disabled = true;
   status.classList.remove('error', 'workflow-error');
   status.textContent = '正在整理反馈…';
@@ -2428,12 +2438,14 @@ $('#review-feedback').addEventListener('click', async () => {
     const planning = applyFeedbackPlanning(result);
     status.textContent = ['已识别反馈，请核对课堂记录。', planning, ...(result.missing || [])].join(' ');
     scheduleFormDraftSave();
-    $('#teacher-notes').focus();
+    $('#teacher-notes').focus({ preventScroll: true });
+    revealFormField($('#teacher-notes'));
   } catch (error) {
     showWorkflowError(status, error, 'feedback');
   } finally {
     $('#manual-feedback').disabled = false;
     button.disabled = false;
+    expandButtons.forEach(control => { control.disabled = Boolean(activeGenerationSource); });
   }
 });
 
@@ -3255,7 +3267,7 @@ document.addEventListener('click', async (event) => {
 });
 
 function initializeApp() {
-  updateDraftGuide();
+  updateNotesCount();
   renderSatMathHoursInputs();
   populateSubjectSelect();
   const initialData = collectFormData();

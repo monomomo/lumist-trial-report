@@ -1132,6 +1132,12 @@ input {
   background:transparent;
 }
 .report-account-shell .workspace-heading { display:none; }
+.report-account-shell .workspace-account-bar[inert] {
+  visibility:hidden;
+  min-height:0;
+  height:0;
+  overflow:hidden;
+}
 .report-account-shell .workspace-account-trigger.ant-btn {
   justify-content:flex-start;
   width:100%;

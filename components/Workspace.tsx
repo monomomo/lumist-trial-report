@@ -14,6 +14,7 @@ export function Workspace({ username, role = 'teacher' }: { username?: string; r
   const [error, setError] = useState('');
   const [accountOpen, setAccountOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [writing, setWriting] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const sidebarObserver = useRef<MutationObserver | null>(null);
@@ -23,10 +24,18 @@ export function Workspace({ username, role = 'teacher' }: { username?: string; r
     sidebarObserver.current?.disconnect();
     const sidebar = frame.current?.contentDocument?.querySelector('.sidebar');
     if (!sidebar) return;
-    const update = () => setCollapsed(sidebar.classList.contains('sidebar-collapsed'));
+    // iframe 的模态层无法覆盖外层账户入口，展开编辑时同步暂停账户操作。
+    const editors = sidebar.ownerDocument.querySelectorAll<HTMLDialogElement>('.writing-dialog');
+    const update = () => {
+      setCollapsed(sidebar.classList.contains('sidebar-collapsed'));
+      const open = Array.from(editors).some(editor => editor.open);
+      setWriting(open);
+      if (open) setAccountOpen(false);
+    };
     update();
     sidebarObserver.current = new MutationObserver(update);
     sidebarObserver.current.observe(sidebar, { attributes: true, attributeFilter: ['class'] });
+    editors.forEach(editor => sidebarObserver.current?.observe(editor, { attributeFilter: ['open'] }));
   }
   const roleLabel = role === 'management' ? '师资管理' : role === 'sales' ? '销售' : '老师';
 
@@ -55,7 +64,7 @@ export function Workspace({ username, role = 'teacher' }: { username?: string; r
         colorPrimary: '#946515', colorBgElevated: '#fffdf8', colorText: '#302719',
         controlItemBgHover: '#fcf3e3', controlHeight: 40, borderRadius: 8,
       } }}>
-        <header className="workspace-topbar workspace-account-bar">
+        <header className="workspace-topbar workspace-account-bar" inert={writing}>
           <div className="workspace-heading"><strong>路觅教育{roleLabel}工作台</strong></div>
           <Dropdown classNames={{ root: 'workspace-account-menu' }} open={accountOpen} onOpenChange={setAccountOpen} trigger={['click']} menu={{
             items: isDemo
