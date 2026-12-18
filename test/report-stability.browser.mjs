@@ -278,7 +278,7 @@ try {
   await page.locator('#student-name').fill(record.student_name);
   await page.locator('#current-score').fill('3');
   await page.locator('#target-score').fill('5');
-  assert.equal(await page.locator('#ap-exam-date').inputValue(), input.examDate);
+  await page.locator('#ap-exam-date').selectOption(input.examDate);
   await showFormModule('planning');
   await page.locator('#total-hours').fill('2');
   assert.equal(await page.locator('#lesson-count').count(), 0);
@@ -481,18 +481,20 @@ try {
   await page.locator('#subject-search').fill('SAT 数学');
   await page.locator('[data-subject-code="sat_math"]').click();
   await page.locator('#quick-preview-report').click();
-  assert.equal(await page.locator('#parent-reading .report-promotion-page:visible').count(), 4);
+  assert.equal(await page.locator('#parent-reading .report-promotion-page:visible').count(), 5);
   assert.match(await page.locator('#parent-reading > .report-page').first().locator('img').getAttribute('src'), /sat-cover\.png$/);
+  assert.match(await page.locator('#reading-report-services img').getAttribute('src'), /supervision/);
+  assert.equal(await page.locator('#parent-reading .service-page').count(), 1);
   assert.match(await page.locator('#reading-report-high-score-image').getAttribute('src'), /sat-high-score/);
   await page.locator('[data-preview-mode="preview"]').click();
   await page.emulateMedia({ media:'print' });
-  assert.equal(await page.locator('#parent-report .report-promotion-page:visible').count(), 4);
+  assert.equal(await page.locator('#parent-report .report-promotion-page:visible').count(), 5);
   if (process.env.REPORT_TEST_SAT_PDF) {
     await page.pdf({path:process.env.REPORT_TEST_SAT_PDF, preferCSSPageSize:true, printBackground:true});
   }
   await page.emulateMedia({ media:'screen' });
   await page.locator('#back-edit').click();
-  console.log('PASS: SAT reading and print views retain all four matched promotional pages');
+  console.log('PASS: SAT reading and print views retain supervision and the four original promotional pages');
   const shortRecord = record;
   const longStages = Array.from({ length:20 }, (_, index) => ({
     ...report.coursePlan.stages[0], title:'阶段' + index + '阶段主题'.repeat(12),
@@ -545,10 +547,10 @@ try {
     ]),
   }));
   assert.ok(layout.size - layout.appendices <= 10 && layout.size - layout.appendices > 4);
-  assert.equal(layout.appendices, 5);
+  assert.equal(layout.appendices, 7);
   assert.equal(layout.stageCount, 20);
   assert.equal(layout.clipped, false);
-  assert.equal(layout.contents.length, 3);
+  assert.equal(layout.contents.length, 4);
   assert.equal(layout.contents[0][0], 3);
   assert.ok(layout.contents.every(([label, page]) => label === page && page > 0));
   if (process.env.REPORT_TEST_LONG_PDF) {
@@ -588,11 +590,13 @@ try {
     };
   });
   await page.locator('#print-report').click();
-  await page.waitForFunction(() => window.printAssets?.length === 6);
+  await page.waitForFunction(() => window.printAssets?.length === 8);
   const printAssets = await page.evaluate(() => window.printAssets);
   assert.match(printAssets[0], /ap-cover-print\.jpg/);
-  assert.match(printAssets[1], /ap-high-score-cases-print\.jpg/);
-  assert.match(printAssets[3], /company-introduction-print\.jpg/);
+  assert.match(printAssets[1], /ap-mock-print/);
+  assert.match(printAssets[2], /supervision-print/);
+  assert.match(printAssets[3], /ap-high-score-cases-print\.jpg/);
+  assert.match(printAssets[5], /company-introduction-print\.jpg/);
   await page.emulateMedia({ media: 'print' });
   assert.deepEqual(await conclusionGeometry(), previewGeometry);
   assert.equal(await page.locator('#report-view .paper-rail').isVisible(), false);

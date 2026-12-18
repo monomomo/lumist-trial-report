@@ -6,6 +6,7 @@ export const generationSnapshotSchema: z.ZodObject<{
   studentName: z.ZodString;
   currentScore: z.ZodString;
   targetScore: z.ZodString;
+  learningGoal: z.ZodOptional<z.ZodString>;
   examDate: z.ZodString;
   totalHours: z.ZodNumber;
   lessonCount: z.ZodOptional<z.ZodNumber>;

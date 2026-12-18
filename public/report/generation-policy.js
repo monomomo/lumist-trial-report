@@ -13,6 +13,7 @@ export function normalizeGenerationInput(input) {
     subjectCode: String(input.subjectCode || ''),
     studentName: String(input.studentName || '').trim(),
     currentScore: String(input.currentScore || '').trim(),
+    ...(input.learningGoal?.trim() ? { learningGoal: input.learningGoal.trim() } : {}),
     targetScore: String(input.targetScore || '').trim(),
     examDate: String(input.examDate || '').trim(),
     totalHours: Number(input.totalHours),

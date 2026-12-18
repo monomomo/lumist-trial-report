@@ -21,6 +21,7 @@ export const phasePlanGenerationRequestSchema = z.object({
   studentName: z.string().trim().min(1).max(30),
   currentScore: z.string().trim().max(30).optional().default(''),
   targetScore: z.string().trim().max(30).optional().default(''),
+  learningGoal: z.string().trim().max(100).optional(),
   examDate: z.string().trim().max(50).optional().default(''),
   totalHours: z.coerce.number().min(2).max(60).multipleOf(0.5),
   planningScenario: z.enum(PLANNING_SCENARIO_CODES as [string, ...string[]]),
@@ -132,7 +133,7 @@ type PhaseInput = z.infer<typeof phasePlanGenerationRequestSchema>;
 
 function createPromptContext(data: PhaseInput) {
   const subject = resolveSubject(data.subjectCode);
-  const targetScore = data.targetScore || (subject.code.startsWith('ap_') ? '5' : '');
+  const targetScore = data.targetScore;
   const scoreValidation = validateSubjectScores(subject.code, data.currentScore, targetScore);
   if (!scoreValidation.valid) throw new GenerationRequestError('INVALID_SCORE', 400, '成绩不符合当前科目的分数范围。');
   const planningFocusAreas = normalizePlanningFocusAreas(data.planningFocusAreas, subject.code);

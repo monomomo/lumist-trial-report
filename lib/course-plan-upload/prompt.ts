@@ -42,6 +42,7 @@ export function buildLockedReportInput(data: {
   studentName: string;
   currentScore: string;
   targetScore: string;
+  learningGoal?: string;
   examDate: string;
   teacherNotes: string;
 }) {

@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>路觅教育｜试听课报告生成器</title>
-    <link rel="stylesheet" href="styles.css?v=compact-report-4" />
-    <link rel="stylesheet" href="paper-workspace.css?v=teacher-desk-4" />
+    <link rel="stylesheet" href="styles.css?v=profile-heading-1" />
+    <link rel="stylesheet" href="paper-workspace.css?v=profile-heading-1" />
   </head>
   <body>
     <div class="app-shell">
@@ -80,13 +80,13 @@
                       ><span id="exam-date-label">目标考试日期（可选）</span
                       ><input
                         id="exam-date"
-                        placeholder="例如：2026年10月" /><select
+                        maxlength="50" placeholder="例如：10 月 SAT 考试" /><select
                         id="ap-exam-date"
                         class="hidden"
                         disabled
-                        required
                       ></select
                     ></label>
+                    <label>学习目标（可选，最多 100 字）<input id="learning-goal" maxlength="100" placeholder="例如：期末微积分达到 90 分" /></label>
                   </div>
                   <section id="sat-english-context" class="subject-context-card ai-workflow-only hidden" aria-labelledby="sat-english-context-title">
                     <div class="subject-context-heading">
@@ -329,6 +329,7 @@
                 <h3>报告目录</h3>
                 <a href="#report-trial-summary"><span><b>试听学情</b><small>课堂表现与后续学习建议</small></span><strong data-contents-page="report-trial-summary"></strong></a>
                 <a href="#report-plan-overview"><span><b>课程规划</b><small>课时分配、知识点与阶段测</small></span><strong data-contents-page="report-plan-overview"></strong></a>
+                <a href="#report-services"><span><b>配套服务</b><small>班主任五维督学</small></span><strong data-contents-page="report-services"></strong></a>
                 <a href="#report-promotion"><span><b>机构介绍与高分案例</b><small>学员成果、机构与课程介绍</small></span><strong data-contents-page="report-promotion"></strong></a>
               </nav>
             </article>
@@ -340,16 +341,27 @@
                   src="assets/lumist-report-header-black.png"
                   alt="路觅教育"
                 />
-                <div class="page-kicker">试听学情</div>
-                <h2>试听学情与学习建议</h2>
                 <div class="summary-profile-section">
-                  <div class="student-grid">
-                    <div><small>学生姓名</small><b id="info-name" data-layout-path="student.name"></b></div>
-                    <div><small>任课教师</small><b id="info-teacher"></b></div>
-                    <div><small>课程科目</small><b id="info-subject"></b></div>
+                  <header class="profile-heading">
+                    <div class="profile-main">
+                      <h2>试听学情与学习建议</h2>
+                      <div class="student-grid">
+                        <div><small>学生姓名</small><b id="info-name" data-layout-path="student.name"></b></div>
+                        <div><small>任课教师</small><b id="info-teacher"></b></div>
+                        <div><small>课程科目</small><b id="info-subject"></b></div>
+                      </div>
+                    </div>
+                    <aside class="profile-goal" id="info-target-cell" hidden>
+                      <small id="info-goal-label"></small>
+                      <b id="info-target" data-layout-path="student.target" hidden></b>
+                      <strong id="info-goal" data-layout-path="student.goal" hidden></strong>
+                      <span id="info-school-exam" hidden></span>
+                      <small id="info-exam-date" hidden></small>
+                    </aside>
+                  </header>
+                  <div class="profile-context">
                     <div id="info-progress-cell" hidden><small>校内进度</small><b id="info-progress"></b></div>
                     <div id="info-task-cell" hidden><small>近期任务</small><b id="info-task"></b></div>
-                    <div id="info-target-cell"><small>备考目标</small><b id="info-target" data-layout-path="student.target"></b><small id="info-exam-date" hidden></small></div>
                   </div>
                   <section class="report-trial-observations" aria-label="试听学情">
                     <div class="report-observation-row">
@@ -385,6 +397,30 @@
                   <div id="needs-list" class="needs-list"></div>
                 </div>
               </div>
+            </article>
+
+            <article class="report-page service-page ap-only report-promotion-page delivery-only">
+              <img
+                src="assets/lumist-ap-mock.webp"
+                data-screen-src="assets/lumist-ap-mock.webp"
+                data-print-src="assets/lumist-ap-mock-print.jpg"
+                alt="路觅 AP 模考系统"
+                width="2380"
+                height="3368"
+                decoding="async"
+              />
+            </article>
+
+            <article class="report-page service-page report-promotion-page delivery-only">
+              <img
+                src="assets/lumist-supervision.webp"
+                data-screen-src="assets/lumist-supervision.webp"
+                data-print-src="assets/lumist-supervision-print.jpg"
+                alt="班主任服务 · 路觅五维督学"
+                width="2380"
+                height="3368"
+                decoding="async"
+              />
             </article>
 
             <article class="report-page sat-results-page report-promotion-page delivery-only" id="report-promotion">
@@ -596,6 +632,6 @@
         </div>
       </form>
     </dialog>
-    <script type="module" src="app.js?v=teacher-desk-4"></script>
+    <script type="module" src="app.js?v=profile-heading-1"></script>
   </body>
 </html>

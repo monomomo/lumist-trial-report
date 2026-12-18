@@ -1,16 +1,17 @@
-import { mountPaperWorkspace } from './paper-workspace.js?v=teacher-desk-4';
+import { firstApYear, profileGoal } from './profile-goal.js';
+import { mountPaperWorkspace } from './paper-workspace.js?v=service-pages-1';
 import { cloneCoursePlan, calculateTotalHours, validateCoursePlan, moveItem } from './course-plan-utils.js?v=teacher-desk-3';
 import { SUBJECT_CODES, SUBJECT_CATALOG, resolveSubject, validateSubjectScores } from './catalog.js';
-import { createSubjectViewModel, normalizeTeacherProfile, buildFallbackReport, resolveTargetScore } from './report-domain.js';
+import { createSubjectViewModel, normalizeTeacherProfile, buildFallbackReport, resolveTargetScore } from './report-domain.js?v=profile-heading-1';
 import { stageUnitLabel } from './stage-unit-label.js';
 import { isSchoolFinal, schoolFinalPlacement } from './school-final.js';
 import { SUMMARY_FIELD_RULES, cloneReportSummary, validateReportSummary } from './summary-editor-utils.js';
-import { buildGenerationChecklist, buildReportQualityChecks, humanizeReportWarning } from './report-quality-utils.js';
+import { buildGenerationChecklist, buildReportQualityChecks, humanizeReportWarning } from './report-quality-utils.js?v=profile-heading-1';
 import { PLANNING_SCENARIOS, MAX_PLANNING_FOCUS_AREAS, getPlanningScenarioSample, getPlanningFocusOptions, normalizePlanningFocusAreas, resolvePlanningScenario } from './planning-context.js';
 import { detectInputConflicts } from './input-conflict-utils.js';
 import { FORM_DRAFT_TTL_MS, GENERATION_CHECKPOINT_TTL_MS, createExpiringRecord, readFreshRecord, createGenerationFingerprint } from './generation-recovery.js';
 import { SAT_MATH_AREA_CONFIG, createEmptySatMathHours, sumSatMathHours, validateSatEnglishAssessment, validateSatMathHours } from './sat-context.js';
-import { normalizeGenerationInput, getGenerationAction, sameCoursePlan } from './generation-policy.js?v=teacher-desk-3';
+import { normalizeGenerationInput, getGenerationAction, sameCoursePlan } from './generation-policy.js?v=profile-heading-1';
 import { requestReportJson, requestFailureMetadata } from './request-utils.js';
 import { getWorkflowError } from './workflow-errors.js';
 import { waitForPrintImage } from './export-utils.js';
@@ -328,6 +329,10 @@ function applyReportBrandAssets(subjectCode) {
   const track = isAp ? 'ap' : 'sat';
   const trackLabel = isAp ? 'AP' : 'SAT';
   $('#parent-report').classList.toggle('ap-report', isAp);
+  const report = $('#parent-report');
+  report.querySelector('#report-services')?.removeAttribute('id');
+  report.querySelector(isAp ? '.service-page.ap-only' : '.service-page:not(.ap-only)').id = 'report-services';
+  report.querySelector('a[href="#report-services"] small').textContent = isAp ? 'AP 模考系统与班主任五维督学' : '班主任五维督学';
   const cover = $('#report-cover-image');
   cover.dataset.screenSrc = `assets/lumist-${track}-cover.png`;
   cover.dataset.printSrc = `assets/lumist-${track}-cover-print.jpg`;
@@ -347,14 +352,14 @@ function configureExamDateField(subjectCode) {
   const isApSubject = subjectCode.startsWith('ap_');
   const input = $('#exam-date');
   const select = $('#ap-exam-date');
-  $('#exam-date-label').textContent = isApSubject ? 'AP 考试时间（固定为 5 月）' : '目标考试日期（可选）';
+  $('#exam-date-label').textContent = isApSubject ? 'AP 考试时间（可选）' : '目标考试日期（可选）';
   input.classList.toggle('hidden', isApSubject);
   input.disabled = isApSubject;
   select.classList.toggle('hidden', !isApSubject);
   select.disabled = !isApSubject;
   if (!isApSubject) return;
-  const firstExamYear = new Date().getFullYear() + 1;
-  select.innerHTML = '';
+  const firstExamYear = firstApYear();
+  select.replaceChildren(new Option('待定或仅校内辅导', ''));
   Array.from({ length: 5 }, (_, index) => firstExamYear + index).forEach((year) => {
     select.add(new Option(`${year} 年 5 月 AP 考试`, `${year}年5月`));
   });
@@ -383,6 +388,7 @@ function resetFormForTrackChange({ clearRecovery = true } = {}) {
   }
   $('#current-score').value = '';
   $('#target-score').value = '';
+  $('#learning-goal').value = '';
   $('#exam-date').value = '';
   $('#total-hours').value = '';
   manualPlanningFields.clear();
@@ -426,9 +432,13 @@ function resetFormForTrackChange({ clearRecovery = true } = {}) {
 function applySubjectSelection(code, options = {}) {
   if (code !== currentSubjectCode) {
     feedbackRevision++;
+    $('#learning-goal').value = '';
+    $('#target-score').value = '';
+    $('#school-exams').replaceChildren();
     $('#planning-review-hint').textContent = '';
   }
   const selectedFocusAreas = getSelectedPlanningFocusAreas();
+  const previousDate = code === currentSubjectCode ? getSelectedExamDate() : '';
   const trackChanged = getSubjectTrack(currentSubjectCode) !== getSubjectTrack(code);
   if (trackChanged) resetFormForTrackChange(options);
   currentSubjectCode = code;
@@ -442,10 +452,11 @@ function applySubjectSelection(code, options = {}) {
   $('#form-eyebrow').textContent = `${getSubjectShortName(code)}试听`;
   const scoreLabel = code.startsWith('ap_') ? 'AP 成绩' : vm.scoreLabel;
   $('#score-label-current').textContent = `当前 ${scoreLabel}（可选）`;
-  $('#score-label-target').textContent = code.startsWith('ap_') ? '目标 AP 成绩（默认 5）' : `目标 ${scoreLabel}（可选）`;
+  $('#score-label-target').textContent = code.startsWith('ap_') ? '目标 AP 成绩（可选）' : `目标 ${scoreLabel}（可选）`;
   $('#current-score').placeholder = vm.scoreMax > 100 ? `例如：${Math.round((vm.scoreMin + vm.scoreMax) / 2)}` : `例如：${Math.round((vm.scoreMin + vm.scoreMax) / 2)}`;
-  $('#target-score').placeholder = code.startsWith('ap_') ? '默认 5 分' : `例如：${vm.scoreMax}`;
+  $('#target-score').placeholder = code.startsWith('ap_') ? '例如：5' : `例如：${vm.scoreMax}`;
   configureExamDateField(code);
+  restoreExamDate(previousDate);
   applyReportBrandAssets(code);
   renderPlanningFocusOptions(trackChanged ? [] : selectedFocusAreas);
   $('#scenario-sample-hint').textContent = `当前提供 ${getSubjectShortName(code)} 的预习、同步和冲刺样例`;
@@ -580,7 +591,7 @@ function getVisibleReportPages(report) {
 
 function renderCoursePlan(coursePlan) {
   const report = $('#parent-report');
-  const promotion = $('#report-promotion');
+  const firstService = report.querySelector('.service-page');
   const measurement = document.createElement('div');
   measurement.className = 'plan-measurement-host';
   document.body.append(measurement);
@@ -662,7 +673,7 @@ function renderCoursePlan(coursePlan) {
     }
     for (const exam of exams.filter(exam => !placed.has(exam))) appendExam(exam);
     report.querySelectorAll('.reference-plan-page').forEach(oldPage => oldPage.remove());
-    promotion.before(...pages);
+    firstService.before(...pages);
   } finally {
     measurement.remove();
   }
@@ -705,22 +716,27 @@ function renderReportContent(data) {
   setText('#contents-report-title', `${name}个性化学习报告`);
   setText('#contents-report-subject', subjectName);
   setText('#info-name', name);
-  setText('#info-subject', `${subjectName}试听`);
-  setText('#info-target', target || '待老师确认');
+  setText('#info-subject', subjectName);
   setText('#info-teacher', teacherName);
   const snapshot = data.generationInput || {};
-  const recentExam = schoolExamsFromNotes(snapshot.teacherNotes).find(exam => exam.name);
-  const profileDetails = [
+  const goal = $('#learning-goal').value.trim();
+  const profile = profileGoal({ score: target, goal, date: getSelectedExamDate(), exams: schoolExams() });
+  const card = $('#info-target-cell');
+  card.hidden = !(target || goal || profile.name || profile.examDate);
+  card.classList.toggle('wide', profile.wide);
+  setText('#info-goal-label', profile.label);
+  for (const [selector, value] of [
+    ['#info-target', target],
+    ['#info-goal', goal],
+    ['#info-school-exam', profile.name],
+    ['#info-exam-date', profile.examDate],
     ['#info-progress', snapshot.schoolProgress || snapshot.teacherNotes?.match(/(?:^|\n)(?:校内进度|学校进度)[：:]\s*([^\n]+)/)?.[1]],
-    ['#info-task', recentExam ? [recentExam.name, recentExam.date].filter(Boolean).join(' · ') : ''],
-    ['#info-exam-date', snapshot.examDate],
-  ];
-  for (const [selector, value] of profileDetails) {
+    ['#info-task', profile.task],
+  ]) {
     const element = $(selector);
     element.textContent = value || '';
-    const cell = element.parentElement;
-    if (cell.id.endsWith('-cell') && selector !== '#info-exam-date') cell.hidden = !value;
-    else element.hidden = !value;
+    const wrapper = element.closest('.profile-context > div') || element;
+    wrapper.hidden = !value;
   }
   setText('#overview-text', data.overview);
   setText('#classroom-text', data.classroomStatus);
@@ -760,6 +776,7 @@ function renderReportQualityNotice(data) {
     subjectCode: currentSubjectCode,
     report: data,
     targetScore: resolveTargetScore(currentSubjectCode, $('#target-score').value),
+    learningGoal: $('#learning-goal').value.trim(),
     requestedTotalHours: $('#total-hours').value,
     layoutWarnings,
     qualityReview: data.qualityReview,
@@ -1250,6 +1267,7 @@ function collectFormData(source = planningSource) {
     currentScore: $('#current-score').value.trim(),
     targetScore: resolveTargetScore(currentSubjectCode, $('#target-score').value),
     examDate: getSelectedExamDate(),
+    learningGoal: $('#learning-goal').value.trim(),
     totalHours: $('#total-hours').value,
     ...(source === 'upload' && uploadedCoursePlan ? { lessonCount: uploadedCoursePlan.stages.flatMap(stage => stage.lessons).length } : {}),
     planningScenario: resolvePlanningScenario($('#planning-scenario').value),
@@ -1306,6 +1324,7 @@ function collectFormDraft() {
     subjectCode: currentSubjectCode,
     studentName: $('#student-name').value,
     currentScore: $('#current-score').value,
+    learningGoal: $('#learning-goal').value,
     targetScore: $('#target-score').value,
     examDate: getSelectedExamDate(),
     totalHours: $('#total-hours').value,
@@ -1348,6 +1367,7 @@ function applySavedFormData(data) {
   $('#student-name').value = String(data.studentName || '');
   $('#current-score').value = String(data.currentScore || '');
   $('#target-score').value = String(data.targetScore || '');
+  $('#learning-goal').value = String(data.learningGoal || '');
   $('#total-hours').value = String(data.totalHours || '');
   $('#planning-scenario').value = data.planningScenario ? resolvePlanningScenario(data.planningScenario) : '';
   $('#include-exam-training').checked = data.includeExamTraining === true;
@@ -1366,15 +1386,7 @@ function applySavedFormData(data) {
   manualPlanningFields = new Set(Array.isArray(data.manualPlanningFields) ? data.manualPlanningFields : [data.totalHours && "hours", data.planningScenario && "scenario", data.planningFocusAreas?.length && "focus", data.includeExamTraining && "training"].filter(Boolean));
   reviewedFeedbackKey = data.feedbackReviewed ? JSON.stringify(feedbackInputs()) : '';
   renderPlanningFocusOptions(Array.isArray(data.planningFocusAreas) ? data.planningFocusAreas : []);
-  if (subjectCode.startsWith('ap_')) {
-    const examDate = String(data.examDate || '');
-    if (examDate && !Array.from($('#ap-exam-date').options).some((option) => option.value === examDate)) {
-      $('#ap-exam-date').add(new Option(`${examDate} AP 考试`, examDate));
-    }
-    $('#ap-exam-date').value = examDate;
-  } else {
-    $('#exam-date').value = String(data.examDate || '');
-  }
+  restoreExamDate(data.examDate);
   return true;
 }
 
@@ -1485,6 +1497,7 @@ function restoreAiModeDraft(draft) {
   $('#student-name').value = String(data.studentName || '');
   $('#current-score').value = String(data.currentScore || '');
   $('#target-score').value = String(data.targetScore || '');
+  $('#learning-goal').value = String(data.learningGoal || '');
   $('#total-hours').value = String(data.totalHours || '');
   $('#planning-scenario').value = PLANNING_SCENARIOS[data.planningScenario] ? data.planningScenario : '';
   $('#include-exam-training').checked = data.includeExamTraining === true;
@@ -1504,7 +1517,7 @@ function restoreAiModeDraft(draft) {
   $('#language-test-date').value = languageAssessment.testDate || '';
   renderSatMathHoursInputs(data.satMathHours && typeof data.satMathHours === 'object' ? data.satMathHours : createEmptySatMathHours());
   renderPlanningFocusOptions(Array.isArray(data.planningFocusAreas) ? data.planningFocusAreas : []);
-  if (!currentSubjectCode.startsWith('ap_')) $('#exam-date').value = String(data.examDate || '');
+  restoreExamDate(data.examDate);
   updateLanguageAssessmentFields();
   configureSatSubjectContext();
 }
@@ -1725,6 +1738,15 @@ function buildCurrentPlanningContext(lessonCount, source = currentReportData?.pl
   };
 }
 
+function restoreExamDate(value) {
+  const date = String(value || '');
+  const field = currentSubjectCode.startsWith('ap_') ? $('#ap-exam-date') : $('#exam-date');
+  if (field.options && date && !Array.from(field.options).some(option => option.value === date)) {
+    field.add(new Option(date, date));
+  }
+  field.value = date;
+}
+
 function getSelectedExamDate() {
   return currentSubjectCode.startsWith('ap_') ? $('#ap-exam-date').value : $('#exam-date').value.trim();
 }
@@ -1740,6 +1762,7 @@ function getGenerationChecklistItems() {
     subjectName: createSubjectViewModel(currentSubjectCode).displayName,
     currentScore: formData.currentScore,
     targetScore: formData.targetScore,
+    learningGoal: formData.learningGoal,
     examDate: formData.examDate,
     totalHours: formData.totalHours,
     lessonCount: formData.lessonCount,
@@ -2042,6 +2065,7 @@ function displayHistoricalReport(record) {
   $('#student-name').value = record.student_name || '';
   $('#current-score').value = record.current_score || '';
   $('#target-score').value = record.target_score || '';
+  $('#learning-goal').value = record.report_data?.generationInput?.learningGoal || '';
   restoreSchoolExams({teacherNotes:record.report_data?.generationInput?.teacherNotes || (record.original_notes === LEGACY_UPLOAD_REPORT_NOTE ? '' : record.original_notes)});
   $('#feedback-internal').value = '';
   $('#feedback-family').value = '';
@@ -2064,15 +2088,7 @@ function displayHistoricalReport(record) {
   $('#language-test-date').value = languageAssessment.testDate || '';
   renderSatMathHoursInputs(savedPlanningContext.satMathHours || createEmptySatMathHours());
   configureSatSubjectContext();
-  if (subjectCode.startsWith('ap_')) {
-    const examDate = record.exam_date_text || '';
-    if (examDate && !Array.from($('#ap-exam-date').options).some((option) => option.value === examDate)) {
-      $('#ap-exam-date').add(new Option(`${examDate} AP 考试`, examDate));
-    }
-    $('#ap-exam-date').value = examDate;
-  } else {
-    $('#exam-date').value = record.exam_date_text || '';
-  }
+  restoreExamDate(record.exam_date_text ?? record.report_data?.generationInput?.examDate);
   const savedPlan = record.course_plan || record.report_data?.coursePlan;
   const fallback = buildFallbackReport(subjectCode, {...collectFormData(),lessonCount:undefined}, savedPlan);
   currentReportData = {
@@ -2793,6 +2809,7 @@ function switchReportImageSources(mode) {
   const sourceKey = mode === 'print' ? 'printSrc' : 'screenSrc';
   const typeKey = mode === 'print' ? 'printType' : 'screenType';
   document.querySelectorAll('#parent-report [data-print-src]').forEach(element => {
+    if (element.closest('.ap-only') && !element.closest('.ap-report')) return;
     if (element.tagName === 'SOURCE') {
       element.srcset = element.dataset[sourceKey];
       element.type = element.dataset[typeKey];
@@ -2848,6 +2865,7 @@ function getLayoutField(path) {
   const [scope, ...parts] = path.split('.');
   const key = parts.at(-1);
   if (scope === 'student') {
+    if (key === 'goal') return { label: '学习目标', maximum: 100, control: $('#learning-goal') };
     return key === 'name'
       ? { label: '学生姓名', maximum: 30, required: true, control: $('#student-name') }
       : { label: '目标分数', maximum: 10, control: $('#target-score') };
@@ -2919,7 +2937,7 @@ function openLayoutEdit(anchor) {
   $('#layout-edit-title').textContent = field.label;
   $('#layout-edit-error').hidden = true;
   input.value = value || '';
-  if (path === 'student.target') input.placeholder = '留空使用科目默认值';
+  if (path === 'student.target') input.placeholder = '留空不显示目标分数';
   else input.removeAttribute('placeholder');
   anchor.classList.add('layout-edit-selected');
   document.body.classList.add('layout-edit-open');
@@ -2979,6 +2997,10 @@ $('#layout-edit-form').addEventListener('submit', (event) => {
   const previousValue = field.control?.value;
   if (field.control) {
     field.control.value = value;
+    if (currentReportData.generationInput) {
+      const key = { 'student.goal': 'learningGoal', 'student.target': 'targetScore', 'student.name': 'studentName' }[path];
+      currentReportData = { ...currentReportData, generationInput: { ...currentReportData.generationInput, [key]: value } };
+    }
   } else {
     const nextReport = structuredClone(currentReportData);
     findLayoutFieldTarget(nextReport, field.parts)[field.parts.at(-1)] = value;

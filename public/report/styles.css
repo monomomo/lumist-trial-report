@@ -491,6 +491,7 @@ body.modal-open { overflow:hidden; }
 @media print { body.modal-open { overflow:visible !important; }.report-page.delivery-only { display:block !important; }.reference-plan-page { padding:42px 53px !important; }.reference-plan-page tr { break-inside:avoid !important; page-break-inside:avoid !important; }.plan-editor-modal,#edit-course-plan,#edit-summary { display:none !important; } }
 .ap-only { display:none; }
 .report-document.ap-report .ap-only { display:block; }
+.service-page > img { display:block; width:100%; height:100%; object-fit:contain; }
 .ap-subject-results-page { padding:0; overflow:hidden; }
 .ap-subject-results-page>img { display:block; width:100%; height:100%; object-fit:cover; }
 .report-document.ap-report .report-page { position:relative; isolation:isolate; }
@@ -907,3 +908,30 @@ details[open]> .quality-notice-header::after,details[open]> .editor-disclosure::
 .report-stage-recap { margin:12px 0 0; padding:9px 12px; border-left:3px solid #8b5b13; background:#fff5db; color:#493617; break-inside:avoid; print-color-adjust:exact; }
 .report-stage-recap h3 { margin:0 0 5px; font-size:15px; color:#845312; }
 .report-stage-recap p { margin:2px 0; font-size:12px; line-height:1.45; }
+
+.summary-page .profile-heading { display:flex; align-items:center; flex-wrap:wrap; gap:16px; padding:0 0 16px; border-bottom:1px solid #e1ded4; color:#24231f; }
+.profile-heading .profile-main { flex:1 1 390px; min-width:0; }
+.summary-page .profile-heading h2 { font-size:27px; line-height:1.35; margin:0 0 20px; color:#24231f; }
+.summary-page .profile-heading .student-grid { grid-template-columns:1.15fr 1fr 1.4fr !important; border:0; padding:0; margin:0; overflow:visible; }
+.summary-page .profile-heading .student-grid small,.profile-context small { display:block; margin:0 0 5px; font-size:12px; color:#706e66; }
+.profile-heading .student-grid b,.profile-context b { font-size:14px; font-weight:600; line-height:1.45; }
+.profile-goal:not([hidden]) { flex:0 1 126px; min-width:0; display:grid; gap:4px; padding:11px 12px; border-radius:10px; background:#fff6d9; text-align:center; color:#6f4800; overflow-wrap:anywhere; line-height:1.45; print-color-adjust:exact; }
+.profile-goal small { font-size:12px; color:#79581b; }
+.profile-goal b { font:700 32px/1.15 Arial,sans-serif; }
+.profile-goal b::after { content:" 分"; font:600 15px "PingFang SC",sans-serif; }
+.profile-goal strong,.profile-goal span { font-size:15px; font-weight:600; }
+.profile-heading .profile-goal.wide { flex:1 1 100%; grid-template-columns:75px minmax(0,1fr); text-align:left; align-items:baseline; gap:3px 10px; padding:10px 15px; }
+.profile-goal.wide > :not(:first-child) { grid-column:2; }
+.profile-goal.wide b { font-size:21px; }
+.profile-goal.wide strong { font-size:14px; line-height:1.6; }
+.profile-context { display:flex; flex-wrap:wrap; gap:12px; }
+.profile-context > div { flex:1 1 220px; min-width:0; margin-top:13px; overflow-wrap:anywhere; }
+.summary-page .profile-heading [hidden],.profile-context [hidden] { display:none !important; }
+@media screen and (max-width:700px) {
+  #parent-reading .profile-heading h2 { font-size:21px; margin-bottom:14px; }
+  #parent-reading .profile-heading .student-grid { grid-template-columns:1fr 1fr !important; }
+  #parent-reading .student-grid > div:last-child { grid-column:1/-1; }
+  #parent-reading .profile-goal { flex-basis:100%; }
+}
+.profile-heading .profile-goal:not(.wide):has(:is(strong,span):not([hidden])) { flex-basis:174px; }
+.profile-goal strong:not([hidden]) + span { font-size:13px; color:#79581b; font-weight:400; }

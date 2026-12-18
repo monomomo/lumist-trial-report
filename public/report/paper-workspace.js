@@ -275,6 +275,7 @@ export function mountPaperWorkspace({
     ['plan', '课程规划', () => goToChapter('.reference-plan-page')],
     ['cover', '报告封面', () => goToChapter('.cover-page')],
     ['contents', '报告目录', () => goToChapter('.report-contents-page')],
+    ['services', '配套服务', () => goToChapter('#report-services')],
     ['promotion', '机构介绍与高分案例', () => goToChapter('#report-promotion')],
     ['quality', '质量检查', () => {
       const quality = $('#report-quality-notice');
@@ -516,6 +517,7 @@ export function mountPaperWorkspace({
     if (page?.matches('.report-contents-page')) return 'contents';
     if (page?.matches('.summary-page')) return 'summary';
     if (page?.matches('.reference-plan-page')) return 'plan';
+    if (page?.matches('.service-page')) return 'services';
     if (page?.matches('.report-promotion-page')) return 'promotion';
     return 'cover';
   }

@@ -108,10 +108,10 @@ test('fallback uses 30 hours only when the submitted value is invalid', () => {
   }
 });
 
-test('AP subjects default an empty target score to 5', () => {
+test('AP subjects leave unconfirmed target scores blank', () => {
   for (const subjectCode of SUBJECT_CODES.filter((code) => code.startsWith('ap_'))) {
-    assert.equal(resolveTargetScore(subjectCode, ''), '5');
-    assert.equal(buildFallbackReport(subjectCode, { ...baseForm, totalHours: '20' }).target, '5');
+    assert.equal(resolveTargetScore(subjectCode, ''), '');
+    assert.equal(buildFallbackReport(subjectCode, { ...baseForm, totalHours: '20' }).target, '待老师确认');
   }
 
   assert.equal(resolveTargetScore('sat_math', ''), '');

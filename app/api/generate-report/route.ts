@@ -50,6 +50,7 @@ const requestSchema = z.object({
   studentName: z.string().trim().min(1).max(30),
   currentScore: z.string().trim().max(30).optional().default(''),
   targetScore: z.string().trim().max(30).optional().default(''),
+  learningGoal: z.string().trim().max(100).optional(),
   examDate: z.string().trim().max(50).optional().default(''),
   totalHours: z.coerce.number().min(2).max(60).multipleOf(0.5),
   lessonCount: z.coerce.number().int().min(1).max(60).optional(),
@@ -282,7 +283,7 @@ export async function POST(request: Request) {
     if (planningFocusAreas.length !== parsed.data.planningFocusAreas.length) {
       return failureResponse('INVALID_PLANNING_FOCUS', 400);
     }
-    const targetScore = parsed.data.targetScore || (subject.code.startsWith('ap_') ? '5' : '');
+    const targetScore = parsed.data.targetScore;
     const scoreValidation = validateSubjectScores(subject.code, parsed.data.currentScore, targetScore);
     if (!scoreValidation.valid) {
       return failureResponse('INVALID_SCORE', 400, { issues: scoreValidation.errors });
@@ -322,6 +323,7 @@ export async function POST(request: Request) {
             studentName: parsed.data.studentName,
             currentScore: parsed.data.currentScore,
             targetScore,
+            learningGoal: parsed.data.learningGoal,
             examDate: parsed.data.examDate,
             teacherNotes: parsed.data.teacherNotes,
           }) },

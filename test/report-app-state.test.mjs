@@ -118,14 +118,14 @@ test('report headers keep one size and page position across content density mode
   assert.equal(styles.includes('report-brand-header { width:225px'), false);
 });
 
-test('the compact PDF retains the original promotional appendices without the paused services page', async () => {
+test('the compact PDF places services before achievements without a teacher page', async () => {
   const html = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
-  for (const id of ['report-trial-summary', 'report-plan-overview', 'report-promotion']) {
+  for (const id of ['report-trial-summary', 'report-plan-overview', 'report-services', 'report-promotion']) {
     assert.ok(html.includes('data-contents-page="' + id + '"'));
   }
-  assert.doesNotMatch(html, /id="report-services"|班主任跟进/);
+  assert.match(html, /service-page ap-only[^]*lumist-ap-mock-print[^]*service-page report-promotion-page[^]*lumist-supervision-print/);
   assert.doesNotMatch(html, /teacher-page/);
-  const appendices = ['sat-results-page', 'ap-subject-results-page', 'company-page', 'course-introduction-page', 'closing-page'];
+  const appendices = ['service-page', 'service-page', 'sat-results-page', 'ap-subject-results-page', 'company-page', 'course-introduction-page', 'closing-page'];
   assert.deepEqual([...html.matchAll(/<article class="report-page (\S+)[^"]*report-promotion-page/g)].map(match => match[1]), appendices);
 });
 
@@ -179,18 +179,18 @@ test('AP subjects use upcoming May exam options', async () => {
   const htmlSource = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
   assert.match(htmlSource, /id="ap-exam-date"/);
   assert.match(appSource, /subjectCode\.startsWith\('ap_'\)/);
-  assert.match(appSource, /new Date\(\)\.getFullYear\(\) \+ 1/);
+  assert.match(appSource, /const firstExamYear = firstApYear/);
   assert.match(appSource, /Array\.from\(\{ length: 5 \}/);
   assert.match(appSource, /`\$\{year\}年5月`/);
 });
 
-test('AP subjects use 5 as the default target score', async () => {
+test('AP scores remain optional', async () => {
   const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   const routeSource = await readFile(new URL('../app/api/generate-report/route.ts', import.meta.url), 'utf8');
 
-  assert.match(appSource, /目标 AP 成绩（默认 5）/);
+  assert.match(appSource, /目标 AP 成绩（可选）/);
   assert.match(appSource, /resolveTargetScore\(currentSubjectCode, \$\('#target-score'\)\.value\)/);
-  assert.match(routeSource, /const targetScore = parsed\.data\.targetScore \|\| \(subject\.code\.startsWith\('ap_'\) \? '5' : ''\)/);
+  assert.match(routeSource, /const targetScore = parsed.data.targetScore;/);
   assert.match(routeSource, /buildLockedReportInput\(\{/);
 });
 

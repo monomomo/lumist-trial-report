@@ -106,7 +106,7 @@ type ReportValidationInput = {
 function validateReport(data: ReportValidationInput, context: z.RefinementCtx) {
   const subjectCode = SUBJECT_CODES.find((code) => SUBJECT_CATALOG[code].displayName === data.subject);
   if (subjectCode) {
-    const targetScore = data.targetScore || (subjectCode.startsWith('ap_') ? '5' : '');
+    const targetScore = data.targetScore;
     const validation = validateSubjectScores(subjectCode, data.currentScore, targetScore);
     validation.errors.forEach((error) => context.addIssue({
       code: 'custom',
