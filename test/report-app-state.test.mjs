@@ -67,7 +67,7 @@ test('parent course plan renders stage hours and optional assessment, not lesson
   assert.doesNotMatch(renderer, /plan-lesson-row/);
 });
 
-test('summary page compacts and splits by measured A4 content height', async () => {
+test('summary page fits three sections on one measured A4 page', async () => {
   const source = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   const styles = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
   const html = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
@@ -77,7 +77,8 @@ test('summary page compacts and splits by measured A4 content height', async () 
   assert.match(source, /function layoutSummaryPages\(\)/);
   assert.match(source, /summary-page-compact/);
   assert.match(source, /summary-page-condensed/);
-  assert.match(source, /summary-continuation-page/);
+  assert.doesNotMatch(source, /summary-continuation-page/);
+  assert.equal(html.match(/class="trial-row"/g).length, 3);
   assert.match(source, /scrollHeight <= PLAN_PAGE_AVAILABLE_HEIGHT/);
   assert.match(source, /pageNumber\(item\.dataset\.contentsPage\)/);
   assert.match(styles, /\.summary-measurement-host/);

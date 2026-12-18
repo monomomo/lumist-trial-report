@@ -1,3 +1,4 @@
+import { trialSummary } from './trial-summary.js';
 import { firstApYear, profileGoal } from './profile-goal.js';
 import { mountPaperWorkspace } from './paper-workspace.js?v=service-pages-1';
 import { cloneCoursePlan, calculateTotalHours, validateCoursePlan, moveItem } from './course-plan-utils.js?v=teacher-desk-3';
@@ -522,49 +523,38 @@ function getActiveTeacherProfile() {
 /* ── 兜底默认规划（从 HTML 初始静态课时页提取） ── */
 
 function layoutSummaryPages() {
-  const page = document.querySelector('.summary-page:not(.summary-continuation-page)');
-  const pageContent = page.querySelector('.summary-page-content');
-  const existingContinuation = document.querySelector('.summary-continuation-page');
-  const learningSection = existingContinuation?.querySelector('.summary-learning-section') || page.querySelector('.summary-learning-section');
-  if (existingContinuation) {
-    pageContent.append(learningSection);
-    existingContinuation.remove();
+  const page = $('#report-trial-summary');
+  const host = document.createElement('div');
+  host.className = 'summary-measurement-host report-document';
+  const clone = page.cloneNode(true);
+  clone.removeAttribute('id');
+  const content = clone.querySelector('.summary-page-content');
+  host.append(clone);
+  document.body.append(host);
+  try {
+    const modes = ['summary-page-compact', 'summary-page-condensed', 'summary-page-dense'];
+    page.classList.remove(...modes);
+    clone.classList.remove(...modes);
+    for (const mode of modes) {
+      if (content.scrollHeight <= PLAN_PAGE_AVAILABLE_HEIGHT) break;
+      clone.classList.add(mode);
+      page.classList.add(mode);
+    }
+    const scale = Math.min(1, PLAN_PAGE_AVAILABLE_HEIGHT / content.scrollHeight);
+    page.style.setProperty('--trial-scale', String(scale));
+  } finally {
+    host.remove();
   }
-  page.classList.remove('summary-page-compact', 'summary-page-condensed');
-  const measurementHost = document.createElement('div');
-  measurementHost.className = 'summary-measurement-host';
-  document.body.appendChild(measurementHost);
-  const pageFits = (candidate) => {
-    measurementHost.innerHTML = '';
-    const clone = candidate.cloneNode(true);
-    measurementHost.appendChild(clone);
-    return clone.querySelector('.summary-page-content').scrollHeight <= PLAN_PAGE_AVAILABLE_HEIGHT;
-  };
+}
 
-  if (pageFits(page)) {
-    measurementHost.remove();
-    return;
-  }
-  page.classList.add('summary-page-compact');
-  if (pageFits(page)) {
-    measurementHost.remove();
-    return;
-  }
-  page.classList.add('summary-page-condensed');
-  if (pageFits(page)) {
-    measurementHost.remove();
-    return;
-  }
-
-  page.classList.remove('summary-page-condensed');
-  const continuation = document.createElement('article');
-  continuation.className = 'report-page summary-page summary-continuation-page summary-page-compact';
-  continuation.innerHTML = '<div class="summary-page-content"><img class="report-brand-header" src="assets/lumist-report-header-black.png" alt="路觅教育" /><div class="page-kicker">试听学情（续）</div><h2>试听反馈与学习成果</h2></div>';
-  continuation.querySelector('.summary-page-content').append(learningSection);
-  page.after(continuation);
-  if (!pageFits(page)) page.classList.add('summary-page-condensed');
-  if (!pageFits(continuation)) continuation.classList.add('summary-page-condensed');
-  measurementHost.remove();
+function renderTrialTimeline(coursePlan) {
+  const notes = currentReportData?.generationInput?.teacherNotes || $('#teacher-notes').value;
+  const summary = trialSummary(coursePlan, notes, $('#overview-text').textContent, $('#classroom-text').textContent);
+  $('#classroom-text').hidden = !summary.showClassroom;
+  $('#report-trial-summary .trial-stats').innerHTML = summary.stats.map(([label, value]) =>
+    `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('');
+  $('#report-trial-summary .trial-timeline').innerHTML = summary.steps.map(([label, value]) =>
+    `<li><b>${escapeHtml(label)}</b><p>${escapeHtml(value)}</p></li>`).join('');
 }
 
 function isMockTraining(title) {
@@ -614,8 +604,8 @@ function renderCoursePlan(coursePlan) {
     if (!continuation) page.id = 'report-plan-overview';
     page.innerHTML = `<div class="plan-page-body">
       <img class="report-brand-header" src="assets/lumist-report-header-black.png" alt="路觅教育">
-      <p class="page-kicker">课程规划</p>
-      <div class="plan-page-heading"><h2>阶段安排与课时分配${continuation ? '（续）' : ''}</h2>
+      <p class="page-kicker">阶段安排与课时分配</p>
+      <div class="plan-page-heading"><h2>整体课程规划${continuation ? '（续）' : ''}</h2>
       <div class="plan-total-hours"><b>${totalHours} 小时</b><span>${stages.length} 个阶段</span></div></div>
       <div class="compact-plan-legend"><span class="plan-tag plan-tag-knowledge">知识点</span><span class="plan-tag plan-tag-assessment">阶段测</span>${hasMock ? '<span class="plan-tag plan-tag-mock">模考</span>' : ''}</div>
       <div class="compact-plan-items"></div>
@@ -678,6 +668,7 @@ function renderCoursePlan(coursePlan) {
     measurement.remove();
   }
 
+  renderTrialTimeline(coursePlan);
   layoutSummaryPages();
   const visiblePages = getVisibleReportPages(report);
   const pageNumber = id => visiblePages.findIndex(item => item.id === id) + 1;
@@ -740,13 +731,19 @@ function renderReportContent(data) {
   }
   setText('#overview-text', data.overview);
   setText('#classroom-text', data.classroomStatus);
-  setText('#strength-text', data.strength);
-  setText('#priority-text', data.currentFocus);
-  setText('#lesson-title', data.lessonTitle);
-  setText('#lesson-text', data.lessonSummary);
-  setText('#performance-text', data.performance);
-  $('#outcomes-list').innerHTML = data.outcomes.map((item, index) => `<li data-layout-path="summary.outcomes.${index}">${escapeHtml(item)}</li>`).join('');
-  $('#needs-list').innerHTML = data.priorityAreas.map((item, index) => `<span data-layout-path="summary.priorityAreas.${index}">${escapeHtml(item)}</span>`).join('');
+  const diagnoses = data.currentFocus.trim().split(/\n+/).map(line => {
+    const item = document.createElement('span');
+    const parts = line.trim().match(/^([^。！？：]{2,24}[。：])(.+)$/);
+    if (parts) {
+      const lead = document.createElement('strong');
+      lead.textContent = parts[1];
+      item.append(lead, parts[2]);
+    } else {
+      item.textContent = line;
+    }
+    return item;
+  });
+  $('#priority-text').replaceChildren(...diagnoses);
   setText('#sales-positive', data.salesFollowUp.positive);
   setText('#sales-urgent', data.salesFollowUp.urgent);
   setText('#sales-angle', data.salesFollowUp.angle);
@@ -869,9 +866,9 @@ function renderSummaryEditor() {
   const content = $('#summary-editor-content');
   const previous = new Map([...content.querySelectorAll('details[data-summary-section]')].map((section) => [section.dataset.summarySection, section.open]));
   const sections = [
-    ['conclusion', '课堂结论', ['lessonTitle', 'overview', 'classroomStatus', 'strength', 'currentFocus']],
-    ['observation', '课堂内容与学生表现', ['lessonSummary', 'performance']],
-    ['outcomes', '学习收获与提升项', []],
+    ['conclusion', '家长版学情与诊断', ['overview', 'classroomStatus', 'currentFocus']],
+    ['observation', '课堂记录（内部参考）', ['lessonTitle', 'lessonSummary', 'performance', 'strength']],
+    ['outcomes', '学习收获与提升项（内部参考）', []],
   ];
   content.replaceChildren(...sections.map(([key, title, fields], index) => {
     const section = document.createElement('details');

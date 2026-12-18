@@ -601,7 +601,7 @@ try {
   assert.deepEqual(await conclusionGeometry(), previewGeometry);
   assert.equal(await page.locator('#report-view .paper-rail').isVisible(), false);
   assert.equal(await page.locator('#parent-report .reference-plan-page').count(), 1);
-  assert.equal(await page.locator('#parent-report .reference-plan-page h2').textContent(), '阶段安排与课时分配');
+  assert.equal(await page.locator('#parent-report .reference-plan-page h2').textContent(), '整体课程规划');
   const pdf = await page.pdf({ path: process.env.REPORT_TEST_SHORT_PDF, preferCSSPageSize: true, printBackground: true });
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   await page.emulateMedia({ media: 'screen' });

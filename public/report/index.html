@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>路觅教育｜试听课报告生成器</title>
-    <link rel="stylesheet" href="styles.css?v=profile-heading-1" />
-    <link rel="stylesheet" href="paper-workspace.css?v=profile-heading-1" />
+    <link rel="stylesheet" href="styles.css?v=trial-summary-1" />
+    <link rel="stylesheet" href="paper-workspace.css?v=trial-summary-1" />
   </head>
   <body>
     <div class="app-shell">
@@ -327,8 +327,8 @@
               <p id="contents-report-subject" class="contents-report-subject"></p>
               <nav class="report-contents" aria-label="报告目录">
                 <h3>报告目录</h3>
-                <a href="#report-trial-summary"><span><b>试听学情</b><small>课堂表现与后续学习建议</small></span><strong data-contents-page="report-trial-summary"></strong></a>
-                <a href="#report-plan-overview"><span><b>课程规划</b><small>课时分配、知识点与阶段测</small></span><strong data-contents-page="report-plan-overview"></strong></a>
+                <a href="#report-trial-summary"><span><b>试听学情</b><small>课堂表现、核心问题与近期学习建议</small></span><strong data-contents-page="report-trial-summary"></strong></a>
+                <a href="#report-plan-overview"><span><b>整体课程规划</b><small>课时分配、知识点与阶段测</small></span><strong data-contents-page="report-plan-overview"></strong></a>
                 <a href="#report-services"><span><b>配套服务</b><small>班主任五维督学</small></span><strong data-contents-page="report-services"></strong></a>
                 <a href="#report-promotion"><span><b>机构介绍与高分案例</b><small>学员成果、机构与课程介绍</small></span><strong data-contents-page="report-promotion"></strong></a>
               </nav>
@@ -363,38 +363,26 @@
                     <div id="info-progress-cell" hidden><small>校内进度</small><b id="info-progress"></b></div>
                     <div id="info-task-cell" hidden><small>近期任务</small><b id="info-task"></b></div>
                   </div>
-                  <section class="report-trial-observations" aria-label="试听学情">
-                    <div class="report-observation-row">
-                      <h3>本次已确认</h3>
-                      <div><p id="overview-text" data-layout-path="summary.overview"></p>
-                        <p id="classroom-text" data-layout-path="summary.classroomStatus"></p>
-                        <p id="strength-text" data-layout-path="summary.strength"></p></div>
-                    </div>
-                    <div class="report-observation-row">
-                      <h3>后续待观察</h3>
-                      <div><p id="priority-text" data-layout-path="summary.currentFocus"></p></div>
-                    </div>
-                  </section>
                 </div>
                 <div class="summary-learning-section">
-                  <h3 class="subheading">本节课内容与观察证据</h3>
-                  <div class="lesson-card">
-                    <p class="small-title">试听内容</p>
-                    <h3 id="lesson-title" data-layout-path="summary.lessonTitle">SAT 数学四大章节框架与诊断</h3>
-                    <p id="lesson-text" data-layout-path="summary.lessonSummary"></p>
-                  </div>
-                  <div class="outcome-grid">
-                    <section>
-                      <h3>学生表现</h3>
-                      <p id="performance-text" data-layout-path="summary.performance"></p>
-                    </section>
-                    <section>
-                      <h3>本节课收获</h3>
-                      <ul id="outcomes-list"></ul>
-                    </section>
-                  </div>
-                  <h3 class="subheading">后续需要优先提升的内容</h3>
-                  <div id="needs-list" class="needs-list"></div>
+                  <section class="trial-row">
+                    <h3><span>01</span>学生状态与<br>课堂表现</h3>
+                    <div>
+                      <p id="overview-text" data-layout-path="summary.overview"></p>
+                      <p id="classroom-text" data-layout-path="summary.classroomStatus"></p>
+                    </div>
+                  </section>
+                  <section class="trial-row">
+                    <h3><span>02</span>核心问题诊断</h3>
+                    <div><p id="priority-text" data-layout-path="summary.currentFocus"></p></div>
+                  </section>
+                  <section class="trial-row">
+                    <h3><span>03</span>近期学习重点<br>与建议</h3>
+                    <div>
+                      <dl class="trial-stats"></dl>
+                      <ol class="trial-timeline"></ol>
+                    </div>
+                  </section>
                 </div>
               </div>
             </article>
@@ -632,6 +620,6 @@
         </div>
       </form>
     </dialog>
-    <script type="module" src="app.js?v=profile-heading-1"></script>
+    <script type="module" src="app.js?v=trial-summary-1"></script>
   </body>
 </html>
