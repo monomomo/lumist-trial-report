@@ -24,7 +24,7 @@ export async function requestReportJson(path, payload, options = {}) {
       }
       if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error('INVALID_RESPONSE');
       if (!response.ok) {
-        const error = new Error(result.error || 'AI_GENERATION_FAILED');
+        const error = new Error(result.error || 'INVALID_RESPONSE');
         error.reason = result.reason || '';
         error.suggestion = result.suggestion || '';
         throw error;
@@ -44,7 +44,7 @@ export async function requestReportJson(path, payload, options = {}) {
         error.reason = controller.signal.aborted ? '请求等待超时，未能取得服务响应。' : '网络连接中断，浏览器未能取得服务响应。';
         error.suggestion = '请确认网络连接后再次生成，已完成的课程阶段会保留。';
       }
-      if ((transport || [408, 429, 502, 503, 504].includes(response?.status)) && attempt < attempts) {
+      if (!['AI_SERVICE_NOT_CONFIGURED', 'SYSTEM_NOT_CONFIGURED', 'AI_RATE_LIMITED'].includes(error.message) && (transport || [408, 502, 503, 504].includes(response?.status)) && attempt < attempts) {
         clearTimeout(timer);
         await sleep(750 * attempt);
         continue;

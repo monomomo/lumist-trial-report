@@ -4,17 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>路觅教育｜试听课报告生成器</title>
-    <link rel="stylesheet" href="styles.css?v=stage-percent-1" />
-    <link rel="stylesheet" href="paper-workspace.css?v=14" />
+    <link rel="stylesheet" href="styles.css?v=trial-summary-1" />
+    <link rel="stylesheet" href="paper-workspace.css?v=trial-summary-1" />
   </head>
   <body>
     <div class="app-shell">
       <aside class="sidebar">
         <div class="sidebar-heading">
-          <div class="brand"><span>LUMIST</span><strong>路觅教育</strong></div>
+          <div class="brand">
+            <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none">
+              <path d="M3 8c6 0 10 2 14 6v17c-4-4-8-6-14-6z" fill="#ffc83d"/>
+              <path d="M33 8c-6 0-10 2-14 6v17c4-4 8-6 14-6z" fill="white"/>
+              <path d="m18 1 1.7 4.3L24 7l-4.3 1.7L18 13l-1.7-4.3L12 7l4.3-1.7z" fill="#ffca56"/>
+            </svg>
+            <div><strong>路觅教育</strong><span>LUMIST</span></div>
+          </div>
           <button type="button" class="sidebar-toggle" aria-controls="workspace-nav" aria-expanded="true" aria-label="收起导航" title="收起导航"><span aria-hidden="true">←</span></button>
         </div>
-        <p class="brand-note">老师端 · 试听课报告生成器</p>
+        <p class="brand-note">报告工作台</p>
         <nav id="workspace-nav" aria-label="工作台">
           <button class="nav-item active" data-view="new" aria-current="page" aria-label="新建试听报告" title="新建试听报告"><span class="nav-symbol" aria-hidden="true">＋</span><span class="nav-label">新建试听报告</span></button>
           <button class="nav-item" data-view="history" aria-label="历史报告" title="历史报告"><span class="nav-symbol" aria-hidden="true">◷</span><span class="nav-label">历史报告</span></button>
@@ -29,9 +36,9 @@
         <div id="account-notice" class="account-notice hidden" role="alert"></div>
         <section id="new-view" class="view active">
           <header class="topbar">
-            <div>
+            <div class="draft-heading">
+              <h1>新建试听报告</h1>
               <p class="eyebrow" id="form-eyebrow">SAT 数学试听</p>
-              <h1>新建个性化学习报告</h1>
             </div>
             <div class="form-toolbar">
               <span id="draft-status" role="status">草稿自动保存</span>
@@ -40,12 +47,6 @@
           </header>
           <div class="workspace">
             <form id="report-form" class="input-card">
-              <nav class="module-nav form-module-nav" aria-label="报告填写步骤">
-                <button type="button" data-form-module="student" aria-controls="form-student" aria-current="step"><span>01</span>学生信息</button>
-                <button type="button" data-form-module="feedback" aria-controls="form-feedback"><span>02</span>试听反馈</button>
-                <button type="button" data-form-module="planning" aria-controls="form-planning"><span>03</span>课程规划</button>
-                <button type="button" data-form-module="review" aria-controls="form-review"><span>04</span>确认生成</button>
-              </nav>
               <div class="form-module-main">
                 <section id="form-student" data-form-panel="student" aria-labelledby="student-module-title">
                   <div class="section-heading">
@@ -56,16 +57,16 @@
                     </div>
                   </div>
                   <div class="field-grid">
-                    <label>学生姓名<input id="student-name" required /></label>
                     <div class="subject-field">
                       <span class="label-text">课程科目</span>
                       <div class="subject-combobox" id="subject-combobox">
                         <input id="subject-search" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="subject-options" autocomplete="off" placeholder="搜索科目，如：物理、CSP" />
-                        <button id="subject-toggle" type="button" aria-label="展开科目列表">⌄</button>
+                        <button id="subject-toggle" type="button" aria-label="切换科目列表" aria-controls="subject-options"></button>
                         <div id="subject-options" class="subject-options hidden" role="listbox"></div>
                       </div>
                       <select id="subject-select" hidden aria-hidden="true"></select>
                     </div>
+                    <label>学生姓名<input id="student-name" placeholder="请输入学生姓名" required /></label>
                     <label
                       ><span id="score-label-current"
                         >当前 SAT 数学成绩（可选）</span
@@ -79,13 +80,13 @@
                       ><span id="exam-date-label">目标考试日期（可选）</span
                       ><input
                         id="exam-date"
-                        placeholder="例如：2026年10月" /><select
+                        maxlength="50" placeholder="例如：10 月 SAT 考试" /><select
                         id="ap-exam-date"
                         class="hidden"
                         disabled
-                        required
                       ></select
                     ></label>
+                    <label>学习目标（可选，最多 100 字）<input id="learning-goal" maxlength="100" placeholder="例如：期末微积分达到 90 分" /></label>
                   </div>
                   <section id="sat-english-context" class="subject-context-card ai-workflow-only hidden" aria-labelledby="sat-english-context-title">
                     <div class="subject-context-heading">
@@ -118,18 +119,21 @@
                       </div>
                     </div>
                     <div class="feedback-review">
-                      <label class="textarea-label">内部群反馈<textarea id="feedback-internal" rows="4" maxlength="6000"></textarea></label>
-                      <label class="textarea-label">学生群反馈<textarea id="feedback-family" rows="4" maxlength="6000"></textarea></label>
-                      <p>粘贴任意一份即可识别。核对后可直接补充课堂证据、课时或测评结果。</p>
-                      <button type="button" class="secondary-btn" id="review-feedback">识别反馈</button>
-                      <button type="button" class="text-btn" id="manual-feedback">跳过识别，手动填写课堂记录</button>
+                      <label class="textarea-label">内部群反馈<textarea id="feedback-internal" placeholder="粘贴发给销售的学情分析和辅导建议" rows="3" maxlength="6000"></textarea></label>
+                      <label class="textarea-label">学生群反馈<textarea id="feedback-family" placeholder="粘贴发给学生和家长的课后反馈" rows="3" maxlength="6000"></textarea></label>
+                      <div class="feedback-actions">
+                        <p>任选一份或两份，合计至少 20 字。识别后可核对课堂记录和课程规划建议。</p>
+                        <button type="button" class="text-btn" id="manual-feedback" aria-controls="teacher-notes">手动填写</button>
+                        <button type="button" class="secondary-btn" id="review-feedback">AI 识别反馈</button>
+                      </div>
                       <div id="feedback-review-status" role="status"></div>
                       <div id="school-exams"></div>
                       <button type="button" class="secondary-btn" id="add-school-exam">＋ 添加校内考试（选填）</button>
                     </div>
-                    <label class="textarea-label"
-                      ><span id="teacher-notes-label">核对后的课堂记录</span><textarea id="teacher-notes"
-                        rows="9"
+                    <label class="textarea-label notes-field"
+                      ><span id="teacher-notes-label">课堂记录</span><span id="notes-count"></span><textarea id="teacher-notes"
+                        rows="5"
+                        aria-describedby="notes-count"
                         minlength="20"
                         maxlength="6000"
                         required
@@ -138,14 +142,11 @@
                     <p class="scenario-sample-hint ai-planning-only" id="scenario-sample-hint">
                       当前提供 SAT 数学的预习、同步和冲刺样例
                     </p>
-                    <div class="quick-actions ai-planning-only">
-                      <button type="button" class="text-btn" data-scenario-sample="preview">
-                        载入“预习”样例</button
-                      ><button type="button" class="text-btn" data-scenario-sample="synchronous">
-                        载入“同步”样例</button
-                      ><button type="button" class="text-btn" data-scenario-sample="intensive">
-                        载入“冲刺”样例
-                      </button>
+                    <div class="quick-actions ai-planning-only" role="group" aria-label="载入课堂记录样例">
+                      <span>载入样例</span>
+                      <button type="button" class="text-btn" data-scenario-sample="preview" aria-label="载入预习样例">预习</button>
+                      <button type="button" class="text-btn" data-scenario-sample="synchronous" aria-label="载入同步样例">同步</button>
+                      <button type="button" class="text-btn" data-scenario-sample="intensive" aria-label="载入冲刺样例">冲刺</button>
                     </div>
                   </div>
                   <div class="module-actions"><button type="button" class="secondary-btn" data-form-next="student">返回学生信息</button><button type="button" class="primary-btn" data-form-next="planning">下一步 · 课程规划</button></div>
@@ -156,12 +157,13 @@
                     <label role="tab"><input type="radio" name="planning-source" value="ai" checked /><span><b>AI 主导生成</b><small>根据试听记录生成总结与课程规划</small></span></label>
                     <label role="tab"><input type="radio" name="planning-source" value="upload" /><span><b>老师上传已有规划</b><small>忠实整理文件并生成排版报告</small></span></label>
                   </div>
+                  <p id="planning-review-hint" class="ai-workflow-only" role="status"></p>
                   <div class="field-grid">
                     <label class="ai-workflow-only"
                       >辅导场景（必填）<select id="planning-scenario" required>
-                        <option value="" disabled>请选择辅导场景</option>
+                        <option value="" disabled selected>请选择辅导场景</option>
                         <option value="preview">预习</option>
-                        <option value="synchronous" selected>同步</option>
+                        <option value="synchronous">同步</option>
                         <option value="intensive">冲刺</option>
                       </select></label
                     >
@@ -173,15 +175,7 @@
                         placeholder="例如：50"
                         required
                     /></label>
-                    <label class="ai-workflow-only"
-                      >预计课次（必填）<input
-                        id="lesson-count"
-                        type="text"
-                        inputmode="numeric"
-                        placeholder="例如：50"
-                        required
-                      /><small id="lesson-count-hint">请根据实际授课安排独立填写，单次支持 0.5–2 小时</small></label
-                    >
+
                     <label class="ai-workflow-only planning-exam-training-toggle"
                       ><span>考试训练安排</span><span class="checkbox-label"><input id="include-exam-training" type="checkbox" /> 包含考试训练与模考安排（约占总课时 20%）</span></label
                     >
@@ -190,7 +184,7 @@
                     <div class="subject-context-heading">
                       <div>
                         <h3 id="sat-math-context-title">SAT 数学课时分配</h3>
-                        <p>直接填写各领域课时，总课时自动汇总；系统据此生成每节教学内容。</p>
+                        <p>直接填写各领域课时，总课时自动汇总；系统据此生成阶段规划。</p>
                       </div>
                     </div>
                     <div id="sat-math-hours-grid" class="sat-math-hours-grid"></div>
@@ -199,7 +193,7 @@
                   <section id="course-plan-upload-panel" class="course-plan-upload-panel hidden">
                     <div>
                       <strong>上传老师已有课程规划</strong>
-                      <p>支持 DOCX、XLSX 和文本型 PDF，单个文件不超过 8MB。文件仅用于本次解析，不会保存。</p>
+                      <p>请先识别群反馈或手动填写至少 20 字课堂记录，再上传规划。支持 DOCX、XLSX 和文本型 PDF，单个文件不超过 8MB。文件仅用于本次解析，不会保存。</p>
                     </div>
                     <div class="course-plan-upload-actions">
                       <label id="course-plan-dropzone" class="course-plan-dropzone" for="course-plan-file">
@@ -259,6 +253,17 @@
               <h1>历史报告</h1>
             </div>
           </header>
+          <div id="history-filter" role="search" aria-label="历史报告" hidden>
+            <div class="history-search-box">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <circle cx="10" cy="10" r="7"></circle><path d="m15 15 6 6"></path>
+              </svg>
+              <input type="search" id="history-search" aria-label="搜索学生姓名或科目" placeholder="搜索学生姓名或科目" autocomplete="off" />
+              <button type="button" id="history-clear" hidden>清除</button>
+            </div>
+            <span id="history-count" role="status"></span>
+          </div>
+          <div id="history-no-match" class="history-empty" hidden>已加载的报告中没有匹配项，请换个姓名或科目。</div>
           <div id="history-list" class="history-list">
             <div class="history-empty">正在读取历史报告…</div>
           </div>
@@ -315,6 +320,20 @@
               />
             </article>
 
+            <article class="report-page report-contents-page">
+              <img class="report-brand-header" src="assets/lumist-report-header-black.png" alt="路觅教育" />
+              <p class="page-kicker">试听课报告</p>
+              <h2 id="contents-report-title">个性化学习报告</h2>
+              <p id="contents-report-subject" class="contents-report-subject"></p>
+              <nav class="report-contents" aria-label="报告目录">
+                <h3>报告目录</h3>
+                <a href="#report-trial-summary"><span><b>试听学情</b><small>课堂表现、核心问题与近期学习建议</small></span><strong data-contents-page="report-trial-summary"></strong></a>
+                <a href="#report-plan-overview"><span><b>整体课程规划</b><small>课时分配、知识点与阶段测</small></span><strong data-contents-page="report-plan-overview"></strong></a>
+                <a href="#report-services"><span><b>配套服务</b><small>班主任五维督学</small></span><strong data-contents-page="report-services"></strong></a>
+                <a href="#report-promotion"><span><b>机构介绍与高分案例</b><small>学员成果、机构与课程介绍</small></span><strong data-contents-page="report-promotion"></strong></a>
+              </nav>
+            </article>
+
             <article class="report-page summary-page" id="report-trial-summary">
               <div class="summary-page-content">
                 <img
@@ -322,305 +341,77 @@
                   src="assets/lumist-report-header-black.png"
                   alt="路觅教育"
                 />
-                <div class="page-kicker">试听学情</div>
-                <h2>试听学情与学习建议</h2>
                 <div class="summary-profile-section">
-                  <div class="student-grid">
-                    <div><small>学生姓名</small><b id="info-name" data-layout-path="student.name"></b></div>
-                    <div><small>任课教师</small><b id="info-teacher"></b></div>
-                    <div><small>课程科目</small><b id="info-subject"></b></div>
+                  <header class="profile-heading">
+                    <div class="profile-main">
+                      <h2>试听学情与学习建议</h2>
+                      <div class="student-grid">
+                        <div><small>学生姓名</small><b id="info-name" data-layout-path="student.name"></b></div>
+                        <div><small>任课教师</small><b id="info-teacher"></b></div>
+                        <div><small>课程科目</small><b id="info-subject"></b></div>
+                      </div>
+                    </div>
+                    <aside class="profile-goal" id="info-target-cell" hidden>
+                      <small id="info-goal-label"></small>
+                      <b id="info-target" data-layout-path="student.target" hidden></b>
+                      <strong id="info-goal" data-layout-path="student.goal" hidden></strong>
+                      <span id="info-school-exam" hidden></span>
+                      <small id="info-exam-date" hidden></small>
+                    </aside>
+                  </header>
+                  <div class="profile-context">
                     <div id="info-progress-cell" hidden><small>校内进度</small><b id="info-progress"></b></div>
                     <div id="info-task-cell" hidden><small>近期任务</small><b id="info-task"></b></div>
-                    <div id="info-target-cell"><small>备考目标</small><b id="info-target" data-layout-path="student.target"></b><small id="info-exam-date" hidden></small></div>
                   </div>
-                  <section class="report-trial-observations" aria-label="试听学情">
-                    <div class="report-observation-row">
-                      <h3>本次已确认</h3>
-                      <div><p id="overview-text" data-layout-path="summary.overview"></p>
-                        <p id="classroom-text" data-layout-path="summary.classroomStatus"></p>
-                        <p id="strength-text" data-layout-path="summary.strength"></p></div>
+                </div>
+                <div class="summary-learning-section">
+                  <section class="trial-row">
+                    <h3><span>01</span>学生状态与<br>课堂表现</h3>
+                    <div>
+                      <p id="overview-text" data-layout-path="summary.overview"></p>
+                      <p id="classroom-text" data-layout-path="summary.classroomStatus"></p>
                     </div>
-                    <div class="report-observation-row">
-                      <h3>后续待观察</h3>
-                      <div><p id="priority-text" data-layout-path="summary.currentFocus"></p></div>
+                  </section>
+                  <section class="trial-row">
+                    <h3><span>02</span>核心问题诊断</h3>
+                    <div><p id="priority-text" data-layout-path="summary.currentFocus"></p></div>
+                  </section>
+                  <section class="trial-row">
+                    <h3><span>03</span>近期学习重点<br>与建议</h3>
+                    <div>
+                      <dl class="trial-stats"></dl>
+                      <ol class="trial-timeline"></ol>
                     </div>
                   </section>
                 </div>
-                <div class="summary-learning-section">
-                  <h3 class="subheading">本节课内容与观察证据</h3>
-                  <div class="lesson-card">
-                    <p class="small-title">试听内容</p>
-                    <h3 id="lesson-title" data-layout-path="summary.lessonTitle">SAT 数学四大章节框架与诊断</h3>
-                    <p id="lesson-text" data-layout-path="summary.lessonSummary"></p>
-                  </div>
-                  <div class="outcome-grid">
-                    <section>
-                      <h3>学生表现</h3>
-                      <p id="performance-text" data-layout-path="summary.performance"></p>
-                    </section>
-                    <section>
-                      <h3>本节课收获</h3>
-                      <ul id="outcomes-list"></ul>
-                    </section>
-                  </div>
-                  <h3 class="subheading">后续需要优先提升的内容</h3>
-                  <div id="needs-list" class="needs-list"></div>
-                </div>
-                <section class="report-recent-plan" hidden></section>
               </div>
             </article>
 
-            <article class="report-page hour-plan">
-              <div class="page-kicker">02 / 详细课程规划 · 01</div>
-              <h2>SAT 数学 750+ 学习计划</h2>
-              <p class="page-intro">
-                建议总计 30 小时。以下按每 1
-                小时拆分；如学生在套题中已稳定掌握某一模块，对应课时将替换为真实失分点复盘。
-              </p>
-              <table>
-                <thead>
-                  <tr>
-                    <th>课时</th>
-                    <th>本小时主题</th>
-                    <th>课堂训练</th>
-                    <th>当小时目标</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>01h</td>
-                    <td>SAT 框架与首套题诊断</td>
-                    <td>四大模块、Bluebook 操作、诊断题</td>
-                    <td>建立知识图谱与考试流程</td>
-                  </tr>
-                  <tr>
-                    <td>02h</td>
-                    <td>核心代数查漏</td>
-                    <td>方程、方程组、不等式</td>
-                    <td>定位代数概念缺口</td>
-                  </tr>
-                  <tr>
-                    <td>03h</td>
-                    <td>函数与图像</td>
-                    <td>函数表示、交点、表格</td>
-                    <td>熟悉函数题的建模路径</td>
-                  </tr>
-                  <tr>
-                    <td>04h</td>
-                    <td>高阶数学 I</td>
-                    <td>二次函数、多项式、零点</td>
-                    <td>提升复杂代数题处理能力</td>
-                  </tr>
-                  <tr>
-                    <td>05h</td>
-                    <td>高阶数学 II</td>
-                    <td>指数函数、非线性函数、含参题</td>
-                    <td>掌握图像验证策略</td>
-                  </tr>
-                  <tr>
-                    <td>06h</td>
-                    <td>数据分析与概率 I</td>
-                    <td>百分比、比率、单位换算</td>
-                    <td>恢复常用应用题模型</td>
-                  </tr>
-                  <tr>
-                    <td>07h</td>
-                    <td>数据分析与概率 II</td>
-                    <td>条件概率、抽样推断、统计量</td>
-                    <td>建立概率与数据题框架</td>
-                  </tr>
-                  <tr>
-                    <td>08h</td>
-                    <td>几何 I：角度与平行线</td>
-                    <td>角度关系、平行线、三角形</td>
-                    <td>恢复基础图形关系</td>
-                  </tr>
-                  <tr>
-                    <td>09h</td>
-                    <td>几何 II：全等与相似</td>
-                    <td>比例、面积比、体积比</td>
-                    <td>掌握相似模型的识别</td>
-                  </tr>
-                  <tr>
-                    <td>10h</td>
-                    <td>几何 III：特殊三角形</td>
-                    <td>30-60-90、45-45-90、勾股</td>
-                    <td>提高典型模型反应速度</td>
-                  </tr>
-                </tbody>
-              </table>
-            </article>
-
-            <article class="report-page hour-plan">
-              <div class="page-kicker">02 / 详细课程规划 · 02</div>
-              <h2>专项恢复与工具提速</h2>
-              <table>
-                <thead>
-                  <tr>
-                    <th>课时</th>
-                    <th>本小时主题</th>
-                    <th>课堂训练</th>
-                    <th>当小时目标</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>11h</td>
-                    <td>几何 IV：圆与弧</td>
-                    <td>圆心角、圆周角、切线、弧长</td>
-                    <td>恢复圆相关定理与应用</td>
-                  </tr>
-                  <tr>
-                    <td>12h</td>
-                    <td>几何 V：坐标几何</td>
-                    <td>距离、中点、斜率、圆方程</td>
-                    <td>建立坐标图形解题路径</td>
-                  </tr>
-                  <tr>
-                    <td>13h</td>
-                    <td>几何 VI：三角比</td>
-                    <td>正弦、余弦、正切、弧度</td>
-                    <td>解决三角函数基础遗忘</td>
-                  </tr>
-                  <tr>
-                    <td>14h</td>
-                    <td>几何 VII：综合题</td>
-                    <td>几何与代数、函数、比例结合</td>
-                    <td>训练跨模块信息提取</td>
-                  </tr>
-                  <tr>
-                    <td>15h</td>
-                    <td>Desmos I：基础工具</td>
-                    <td>方程、交点、表格、滑块</td>
-                    <td>建立工具使用边界</td>
-                  </tr>
-                  <tr>
-                    <td>16h</td>
-                    <td>Desmos II：提速策略</td>
-                    <td>回归、限制定义域、参数探索</td>
-                    <td>形成手算/代入/工具选择清单</td>
-                  </tr>
-                  <tr>
-                    <td>17h</td>
-                    <td>套题复盘 I：错因定位</td>
-                    <td>首套完整 Report、错题重做</td>
-                    <td>形成第一版个人错题清单</td>
-                  </tr>
-                  <tr>
-                    <td>18h</td>
-                    <td>套题复盘 I：超时题</td>
-                    <td>逐题用时、跳题、回查</td>
-                    <td>定位真实时间损耗点</td>
-                  </tr>
-                  <tr>
-                    <td>19h</td>
-                    <td>薄弱点动态补强</td>
-                    <td>根据首轮错因安排小专题</td>
-                    <td>消除重复性失分</td>
-                  </tr>
-                  <tr>
-                    <td>20h</td>
-                    <td>限时重测</td>
-                    <td>同类题限时训练与复盘</td>
-                    <td>验证专项补强效果</td>
-                  </tr>
-                </tbody>
-              </table>
-            </article>
-
-            <article class="report-page hour-plan">
-              <div class="page-kicker">02 / 详细课程规划 · 03</div>
-              <h2>高分稳定性与考前闭环</h2>
-              <table>
-                <thead>
-                  <tr>
-                    <th>课时</th>
-                    <th>本小时主题</th>
-                    <th>课堂训练</th>
-                    <th>当小时目标</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>21h</td>
-                    <td>套题复盘 II：Module 1</td>
-                    <td>准确率、用时、题型分布</td>
-                    <td>稳定基础模块完成质量</td>
-                  </tr>
-                  <tr>
-                    <td>22h</td>
-                    <td>套题复盘 II：Module 2</td>
-                    <td>难题、跳题、时间止损</td>
-                    <td>提升高难模块策略</td>
-                  </tr>
-                  <tr>
-                    <td>23h</td>
-                    <td>Module 2 Hard I</td>
-                    <td>复杂建模、含参代数</td>
-                    <td>训练 750+ 难题能力</td>
-                  </tr>
-                  <tr>
-                    <td>24h</td>
-                    <td>Module 2 Hard II</td>
-                    <td>综合几何与 Desmos 实战</td>
-                    <td>缩短复杂题计算路径</td>
-                  </tr>
-                  <tr>
-                    <td>25h</td>
-                    <td>套题复盘 III：重复错因</td>
-                    <td>追踪高频错误与超时题</td>
-                    <td>建立个人避坑清单</td>
-                  </tr>
-                  <tr>
-                    <td>26h</td>
-                    <td>高频薄弱点重测</td>
-                    <td>小专题限时重测</td>
-                    <td>确认薄弱点已闭环</td>
-                  </tr>
-                  <tr>
-                    <td>27h</td>
-                    <td>最终完整模考</td>
-                    <td>全流程限时完成</td>
-                    <td>确认稳定分数区间</td>
-                  </tr>
-                  <tr>
-                    <td>28h</td>
-                    <td>最终模考复盘</td>
-                    <td>最后错题、用时与策略</td>
-                    <td>完成个人考场策略</td>
-                  </tr>
-                  <tr>
-                    <td>29h</td>
-                    <td>考前清单整理</td>
-                    <td>错题、Desmos、公式与节奏</td>
-                    <td>形成可执行 Checklist</td>
-                  </tr>
-                  <tr>
-                    <td>30h</td>
-                    <td>考前闭环与答疑</td>
-                    <td>重点问题回顾、心态与流程</td>
-                    <td>以稳定状态进入考试</td>
-                  </tr>
-                </tbody>
-              </table>
-              <div class="plan-note">
-                <strong>动态调整原则：</strong
-                >若某模块已经稳定，不重复占用课时；所有替换均以完整套题
-                Report、错题与每题用时为依据。
-              </div>
-            </article>
-
-            <article class="report-page teacher-page delivery-only">
+            <article class="report-page service-page ap-only report-promotion-page delivery-only">
               <img
-                class="report-brand-header"
-                src="assets/lumist-report-header-black.png"
-                alt="路觅教育"
+                src="assets/lumist-ap-mock.webp"
+                data-screen-src="assets/lumist-ap-mock.webp"
+                data-print-src="assets/lumist-ap-mock-print.jpg"
+                alt="路觅 AP 模考系统"
+                width="2380"
+                height="3368"
+                decoding="async"
               />
-              <div class="page-kicker">04 / 任课教师</div>
-              <div id="teacher-profile-container"></div>
             </article>
 
-            <article class="report-page sat-results-page delivery-only">
+            <article class="report-page service-page report-promotion-page delivery-only">
+              <img
+                src="assets/lumist-supervision.webp"
+                data-screen-src="assets/lumist-supervision.webp"
+                data-print-src="assets/lumist-supervision-print.jpg"
+                alt="班主任服务 · 路觅五维督学"
+                width="2380"
+                height="3368"
+                decoding="async"
+              />
+            </article>
+
+            <article class="report-page sat-results-page report-promotion-page delivery-only" id="report-promotion">
               <img
                 id="report-high-score-image"
                 src="assets/lumist-sat-high-score-cases.jpg"
@@ -630,7 +421,7 @@
               />
             </article>
 
-            <article class="report-page ap-subject-results-page ap-only delivery-only">
+            <article class="report-page ap-subject-results-page ap-only report-promotion-page delivery-only">
               <img
                 src="assets/lumist-ap-subject-results.jpg"
                 alt="路觅 2026 AP 热门学科高分占比"
@@ -640,7 +431,7 @@
               />
             </article>
 
-            <article class="report-page company-page data-impact-page delivery-only">
+            <article class="report-page company-page data-impact-page report-promotion-page delivery-only">
               <picture>
                 <source
                   srcset="assets/lumist-company-introduction.webp"
@@ -662,7 +453,7 @@
               </picture>
             </article>
 
-            <article class="report-page course-introduction-page delivery-only">
+            <article class="report-page course-introduction-page report-promotion-page delivery-only">
               <img
                 src="assets/lumist-course-introduction.jpg"
                 data-screen-src="assets/lumist-course-introduction.jpg"
@@ -671,7 +462,7 @@
               />
             </article>
 
-            <article class="report-page closing-page delivery-only">
+            <article class="report-page closing-page report-promotion-page delivery-only">
               <img
                 id="report-closing-image"
                 src="assets/lumist-sat-back.png"
@@ -772,9 +563,9 @@
         <nav id="workspace-stage-shortcuts" class="workspace-stage-shortcuts" aria-label="课程阶段快捷选择"></nav>
         <header class="plan-editor-header">
           <div>
-            <h2 id="course-plan-editor-title">阶段与课次</h2>
+            <h2 id="course-plan-editor-title">阶段规划</h2>
             <p>
-              选择阶段后，展开要修改的课次。
+              展开阶段可修改知识点和阶段测重点。调整课时请使用「修改生成资料」。
             </p>
           </div>
           <div class="plan-editor-summary">
@@ -782,7 +573,6 @@
             ><span><b id="editor-total-hours">0h</b> 总课时</span
             ><span><b id="editor-stage-count">0</b> 个阶段</span
             ><span><b id="editor-lesson-count">0</b> 个课次</span>
-            <button type="button" class="secondary-btn" data-editor-action="add-stage">新增阶段</button>
           </div>
         </header>
         <div class="plan-editor-layout">
@@ -830,6 +620,6 @@
         </div>
       </form>
     </dialog>
-    <script type="module" src="app.js?v=feedback-priority-1"></script>
+    <script type="module" src="app.js?v=feedback-required"></script>
   </body>
 </html>

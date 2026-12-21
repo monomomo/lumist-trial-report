@@ -24,7 +24,3 @@ export function getPlanningFocusOptions(subjectCode: string): Array<{
 }>;
 export function normalizePlanningFocusAreas(values: unknown, subjectCode: string): PlanningFocusAreaCode[];
 export function buildLessonDurationSlots(totalHours: number, requestedLessonCount?: number | string | null): number[];
-export function getLessonCountRange(totalHours: number | string): {
-  minimum: number;
-  maximum: number;
-} | null;

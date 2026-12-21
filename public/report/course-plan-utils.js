@@ -1,4 +1,4 @@
-const ALLOWED_DURATIONS = [0.5, 1, 1.5, 2];
+const ALLOWED_DURATIONS = Array.from({ length: 120 }, (_, index) => (index + 1) / 2);
 
 function cloneCoursePlan(coursePlan) {
   return JSON.parse(JSON.stringify(coursePlan));
@@ -28,11 +28,11 @@ function validateCoursePlan(coursePlan, { allowSparseLessons = false } = {}) {
     }
     if (!stage.lessons.length) errors.push({ path: `stages.${stageIndex}.lessons`, message: '每个阶段至少需要一个课时' });
     stage.lessons.forEach((lesson, lessonIndex) => {
-      if (!ALLOWED_DURATIONS.includes(Number(lesson.duration))) errors.push({ path: `stages.${stageIndex}.lessons.${lessonIndex}.duration`, message: '课时时长仅支持 0.5、1、1.5 或 2 小时' });
+      if (!ALLOWED_DURATIONS.includes(Number(lesson.duration))) errors.push({ path: `stages.${stageIndex}.lessons.${lessonIndex}.duration`, message: '课时时长请按 0.5 小时为单位填写' });
       Object.entries(lessonLimits).forEach(([field, limit]) => {
         const value = String(lesson[field] || '');
         const path = `stages.${stageIndex}.lessons.${lessonIndex}.${field}`;
-        if (!value.trim() && (!allowSparseLessons || field === 'theme')) errors.push({ path, message: `请填写${{ theme: '课时主题', content: '课堂内容', goal: '当课目标', difficulty: '重难点' }[field]}` });
+        if (!value.trim() && ((!allowSparseLessons && !stage.trainingKind) || field === 'theme')) errors.push({ path, message: `请填写${{ theme: '课时主题', content: '课堂内容', goal: '当课目标', difficulty: '重难点' }[field]}` });
         if (value.length > limit) warnings.push({ path, message: `${{ theme: '课时主题', content: '课堂内容', goal: '当课目标', difficulty: '重难点' }[field]}超过 ${limit} 字，可能影响报告排版` });
       });
     });

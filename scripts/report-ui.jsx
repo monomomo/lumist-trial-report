@@ -2,18 +2,26 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createPortal } from 'react-dom';
 import { Button, Checkbox, ConfigProvider, Dropdown, Input, Menu, Radio, Segmented, Select, Upload } from 'antd';
-import { InboxOutlined, DownOutlined, UpOutlined, FileAddOutlined, HistoryOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons';
+import {
+  CheckOutlined, CopyOutlined, DownloadOutlined, DownOutlined, EditOutlined, EyeOutlined,
+  FileAddOutlined, FolderOpenOutlined, HistoryOutlined, InboxOutlined, MenuFoldOutlined,
+  MenuUnfoldOutlined, ReadOutlined, SaveOutlined, ScanOutlined, ThunderboltOutlined, UpOutlined,
+} from '@ant-design/icons';
 
 const theme = {
   token: {
     colorPrimary: '#946515',
     colorText: '#302719',
-    colorBgContainer: '#fffdf8',
+    colorBgContainer: '#fffaf1',
     colorBgElevated: '#fffdf8',
-    colorBorder: '#e1d0b1',
+    colorBorder: '#e7d9bf',
+    colorTextDisabled: '#877961',
+    colorBgContainerDisabled: '#f4eddf',
+    controlItemBgHover: '#fcf3e3',
+    controlItemBgActiveHover: '#ffe8a0',
     colorFillSecondary: '#f7edda',
-    borderRadius: 6,
-    controlHeight: 38,
+    borderRadius: 8,
+    controlHeight: 40,
     fontFamily: 'inherit',
   },
   components: {
@@ -34,7 +42,11 @@ const theme = {
       itemSelectedColor: '#6f4706',
       itemColor: '#5f4a32',
     },
-    Select: { optionSelectedBg: '#fff0c5', optionActiveBg: '#f7edda' },
+    Select: {
+      optionSelectedBg: '#fff0c5', optionSelectedColor: '#805509', optionActiveBg: '#fcf3e3',
+      optionPadding: '8px 10px', hoverBorderColor: '#c7a05b', activeBorderColor: '#946515',
+      activeOutlineColor: '#d69c0026',
+    },
   },
 };
 
@@ -47,6 +59,19 @@ const selectors = [
   'button.secondary-btn', 'button.primary-btn', 'button.text-btn', 'button.paper-nav-item', '.paper-zoom button',
 ].join(',');
 
+const actionIcons = {
+  '↑': <UpOutlined aria-hidden="true" />,
+  '↓': <DownOutlined aria-hidden="true" />,
+  'open-history': <FolderOpenOutlined aria-hidden="true" />,
+  'quick-preview-report': <EyeOutlined aria-hidden="true" />,
+  'generate-report': <ThunderboltOutlined aria-hidden="true" />,
+  'manual-feedback': <EditOutlined aria-hidden="true" />,
+  'review-feedback': <ScanOutlined aria-hidden="true" />,
+  'regenerate-report': <EditOutlined aria-hidden="true" />,
+  'save-report': <SaveOutlined aria-hidden="true" />,
+  'print-report': <DownloadOutlined aria-hidden="true" />,
+  'copy-script': <CopyOutlined aria-hidden="true" />,
+};
 const controlMap = new Map();
 let sequence = 0;
 
@@ -83,6 +108,9 @@ function sync(native) {
     step: native.getAttribute('step'),
     type: native.type,
     rows: native.rows,
+    // 旧浏览器由组件计算行高，移动到大窗时恢复为占满正文区。
+    autoSize: native.tagName === 'TEXTAREA' && !CSS.supports('field-sizing: content')
+      && native.matches('.writing-field > label > textarea'),
     readOnly: native.readOnly,
     inputMode: native.inputMode,
     expanded: native.getAttribute('aria-expanded'),
@@ -91,7 +119,8 @@ function sync(native) {
     current: native.getAttribute('aria-current'),
     loading: isButton && Boolean(native.querySelector('.generation-spinner, .spinner, .button-spinner')),
     text: isButton ? native.textContent.trim() : undefined,
-    options: native.options && Array.from(native.options, ({ value, label, disabled }) => ({ value, label, disabled })),
+    options: native.options && Array.from(native.options).filter(option => !option.hidden)
+      .map(({ value, label, disabled }) => ({ value, label, disabled })),
   };
 }
 
@@ -136,6 +165,7 @@ function Field({ handle, props }) {
     disabled: props.disabled,
     'aria-label': props.label,
     'aria-required': props.required || undefined,
+    'aria-describedby': native.getAttribute('aria-describedby') || undefined,
     'aria-invalid': props.invalid || undefined,
     'data-ui-control': native.id || undefined,
   };
@@ -149,9 +179,10 @@ function Field({ handle, props }) {
 
   if (props.tag === 'BUTTON') {
     const direction = native.closest('.paper-plan-arrows') ? props.text : null;
+    const action = direction || (native.hasAttribute('data-history-id') ? 'open-history' : native.id);
     return <Button
       {...common}
-      icon={direction === '↑' ? <UpOutlined aria-hidden="true" /> : direction === '↓' ? <DownOutlined aria-hidden="true" /> : undefined}
+      icon={actionIcons[action]}
       className={props.classes}
       type={native.matches('.paper-nav-item,.text-btn') ? 'text' : 'default'}
       title={props.title}
@@ -161,18 +192,21 @@ function Field({ handle, props }) {
       aria-pressed={props.pressed}
       aria-current={props.current}
       aria-controls={native.getAttribute('aria-controls')}
-      danger={native.matches('[data-cancel-plan]') || /^(取消|删除|移除)/.test(props.text)}
-      data-ui-cancel={native.hasAttribute('data-cancel-plan') || undefined}
+      danger={/^(删除|移除)/.test(props.text)}
       loading={props.loading}
       onClick={() => native.click()}
     >{direction ? null : props.text}</Button>;
   }
 
   if (props.tag === 'SELECT') {
+    // 无法选择的空值项只用作提示，不占下拉列表中的一行。
+    const placeholder = props.options.find(option => !option.value && option.disabled);
+    const choices = props.options.filter(option => option !== placeholder);
     return <Select
       {...common}
-      value={props.options.some(option => option.value === value) ? value : null}
-      options={props.options}
+      placeholder={placeholder?.label}
+      value={choices.some(option => option.value === value) ? value : null}
+      options={choices}
       suffixIcon={<DownOutlined aria-hidden="true" />}
       virtual={false}
       popupMatchSelectWidth={native.closest('.paper-plan-row') ? false : true}
@@ -191,6 +225,7 @@ function Field({ handle, props }) {
   const Text = props.tag === 'TEXTAREA' ? Input.TextArea : Input;
   return <Text
     {...common}
+    {...(props.autoSize ? { autoSize: { minRows: props.rows, maxRows: native.id === 'teacher-notes' ? 16 : 12 } } : {})}
     className={props.classes}
     type={props.tag === 'INPUT' ? props.type : undefined}
     value={value}
@@ -271,10 +306,13 @@ function StageJump({ stages }) {
   return createPortal(<Dropdown
     trigger={['click']}
     onOpenChange={setOpen}
-    placement="bottomRight"
+    placement="bottom"
     autoFocus
     menu={{
-      items: stages,
+      items: stages.map(({ key, number, label }) => ({
+        key,
+        label: <span className="stage-option"><span className="paper-stage-number">{number}</span><span>{label}</span></span>,
+      })),
       selectable: true,
       selectedKeys: stages.filter(stage => stage.current).map(stage => stage.key),
       onClick: ({ key }) => stageJump.querySelector(`[data-stage-index="${key}"]`)?.click(),
@@ -314,7 +352,7 @@ const uploadHost = document.createElement('div');
 uploadHost.className = 'report-upload-host';
 dropzone?.after(uploadHost);
 
-function SubjectAndUpload({ subject, uploadName, disabled, subjects }) {
+function SubjectAndUpload({ subject, subjectDisabled, uploadName, disabled, subjects }) {
   useLayoutEffect(() => {
     subjectPicker?.classList.add('report-ui-replaced');
     dropzone?.classList.add('report-ui-replaced');
@@ -322,6 +360,10 @@ function SubjectAndUpload({ subject, uploadName, disabled, subjects }) {
   return <>
     {subjectPicker && createPortal(<Select
       aria-label="课程科目"
+      disabled={subjectDisabled}
+      notFoundContent="没有匹配的科目"
+      prefix={<ReadOutlined aria-hidden="true" />}
+      listHeight={320}
       virtual={false}
       labelInValue
       showSearch={{ filterOption: false, onSearch: query => subjectPicker.dispatchEvent(new CustomEvent('report-subject-search', { detail: query })) }}
@@ -330,7 +372,6 @@ function SubjectAndUpload({ subject, uploadName, disabled, subjects }) {
       }}
       value={subject}
       options={subjects}
-      suffixIcon={<DownOutlined aria-hidden="true" />}
       onChange={({ value: code }) => {
         subjectPicker.dispatchEvent(new CustomEvent('report-subject-choice', { detail: code }));
         subjectPicker.dispatchEvent(new CustomEvent('report-subject-search', { detail: '' }));
@@ -383,7 +424,8 @@ function WorkspaceUI() {
       const mobile = narrow.matches;
       const stages = Array.from(stageJump?.querySelectorAll('[data-stage-index]') || [], control => ({
         key: control.dataset.stageIndex,
-        label: control.textContent.trim(),
+        number: control.querySelector('.paper-stage-number').textContent,
+        label: control.querySelector('.paper-stage-choice-label').textContent,
         current: Boolean(control.getAttribute('aria-current')),
       }));
       const generationMode = {
@@ -402,6 +444,7 @@ function WorkspaceUI() {
       const disabled = document.querySelector('#course-plan-file')?.disabled;
       const inputTools = {
         subject: subject?.value ? { value: subject.value, label: subjectPicker.querySelector('input').value } : undefined,
+        subjectDisabled: subject?.disabled,
         subjects: groups,
         uploadName,
         disabled,
@@ -441,6 +484,7 @@ function WorkspaceUI() {
   return <ConfigProvider
     theme={theme}
     button={{ autoInsertSpace: false }}
+    select={{ menuItemSelectedIcon: <CheckOutlined aria-hidden="true" /> }}
     getPopupContainer={trigger => trigger?.closest('dialog') || document.body}
   >
     <Navigation {...snapshot} />

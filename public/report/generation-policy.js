@@ -13,10 +13,11 @@ export function normalizeGenerationInput(input) {
     subjectCode: String(input.subjectCode || ''),
     studentName: String(input.studentName || '').trim(),
     currentScore: String(input.currentScore || '').trim(),
+    ...(input.learningGoal?.trim() ? { learningGoal: input.learningGoal.trim() } : {}),
     targetScore: String(input.targetScore || '').trim(),
     examDate: String(input.examDate || '').trim(),
     totalHours: Number(input.totalHours),
-    lessonCount: Number(input.lessonCount),
+    ...(source === 'upload' && input.lessonCount ? { lessonCount: Number(input.lessonCount) } : {}),
     planningScenario: source === 'ai' ? String(input.planningScenario || 'synchronous') : 'synchronous',
     planningFocusAreas: source === 'ai' ? [...new Set(input.planningFocusAreas || [])].sort() : [],
     includeExamTraining: source === 'ai' && input.includeExamTraining === true,
@@ -29,7 +30,7 @@ export function normalizeGenerationInput(input) {
 export function sameCoursePlan(first, second) {
   const normalize = (plan) => canonical({
     ...plan,
-    stages: plan.stages.map(({ assessment, id, lessons, ...stage }) => ({
+    stages: plan.stages.map(({ assessment, parentDescription, id, lessons, ...stage }) => ({
       ...stage,
       lessons: lessons.map(({ id, ...lesson }) => lesson),
     })),

@@ -56,8 +56,7 @@ export function normalizeTeacherProfile(apiData) {
 
 export function resolveTargetScore(subjectCode, targetScore) {
   const provided = String(targetScore || '').trim();
-  if (provided) return provided;
-  return subjectCode.startsWith('ap_') ? '5' : '';
+  return provided;
 }
 
 /**

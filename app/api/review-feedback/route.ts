@@ -13,6 +13,7 @@ const inputSchema = z.object({
 
 export async function POST(request: Request) {
   const auth = await getAuthResult();
+  if (auth.status === AUTH_STATUS.SUPABASE_NOT_CONFIGURED) return NextResponse.json({ error: 'SYSTEM_NOT_CONFIGURED' }, { status: 503 });
   if (auth.status !== AUTH_STATUS.AUTHENTICATED) return NextResponse.json({ error: 'UNAUTHORIZED' }, { status: 401 });
   if (auth.user?.role === 'management') return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
   const input = inputSchema.safeParse(await request.json().catch(() => null));
@@ -20,6 +21,6 @@ export async function POST(request: Request) {
   try {
     return NextResponse.json(await reviewTeacherFeedback(input.data));
   } catch (error) {
-    return NextResponse.json({ error: error instanceof GenerationRequestError ? error.code : 'AI_GENERATION_FAILED' }, { status: error instanceof GenerationRequestError ? error.status : 502 });
+    return NextResponse.json({ requestId: crypto.randomUUID(), error: error instanceof GenerationRequestError ? error.code : 'AI_GENERATION_FAILED' }, { status: error instanceof GenerationRequestError ? error.status : 502 });
   }
 }

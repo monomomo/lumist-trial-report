@@ -32,21 +32,11 @@ test('teacher profile keeps structured multi-teacher presentation fields', () =>
   });
 });
 
-test('teacher page has no Amber or SAT Math presentation hardcoding', async () => {
-  const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
-  const styles = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
-
-  assert.doesNotMatch(styles, /content:"AMBER"/);
-  assert.doesNotMatch(styles, /content:"LUMIST · SAT MATH"/);
-  assert.match(appSource, /teacher-photo-name/);
-  assert.match(appSource, /LUMIST · \$\{escapeHtml\(subjectName\)\}/);
-  assert.match(appSource, /profile\.sections/);
-  assert.match(appSource, /profile\.subjects/);
-  assert.match(appSource, /getActiveTeacherProfile/);
-  assert.match(appSource, /page\.scrollHeight > page\.offsetHeight \+ 1/);
-  assert.match(appSource, /teacher-page-condensed/);
-  assert.match(styles, /\.teacher-page-condensed \.teacher-sections p/);
-  assert.match(styles, /grid-template-areas:"photo intro" "qr intro"/);
+test('parent reports show the assigned teacher without a standalone biography', async () => {
+  const html = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
+  assert.match(html, /任课教师/);
+  assert.match(html, /id="info-teacher"/);
+  assert.doesNotMatch(html, /teacher-page|teacher-photo-name/);
 });
 
 test('teacher profile excludes language ability from current and historical reports', async () => {

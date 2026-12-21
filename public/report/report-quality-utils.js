@@ -1,4 +1,4 @@
-function buildGenerationChecklist({ studentName, subjectName, currentScore, targetScore, examDate, totalHours, lessonCount, planningScenarioLabel, planningFocusLabel, teacherName, notesLength }) {
+function buildGenerationChecklist({ studentName, subjectName, currentScore, targetScore, learningGoal, examDate, totalHours, lessonCount, planningScenarioLabel, planningFocusLabel, teacherName, notesLength }) {
   const hours = Number(totalHours);
   const hasHours = String(totalHours ?? '').trim() !== '' && Number.isFinite(hours) && hours > 0;
   const lessons = Number(lessonCount);
@@ -7,12 +7,13 @@ function buildGenerationChecklist({ studentName, subjectName, currentScore, targ
     { label: '学生', value: studentName || '未填写', status: studentName ? 'ready' : 'warning' },
     { label: '科目', value: subjectName || '未选择', status: subjectName ? 'ready' : 'warning' },
     { label: '当前成绩', value: currentScore || '未填写（可继续）', status: currentScore ? 'ready' : 'optional' },
-    { label: '目标成绩', value: targetScore || '未填写（建议确认）', status: targetScore ? 'ready' : 'warning' },
+    ...(!learningGoal || targetScore ? [{ label: '目标成绩', value: targetScore || '未填写（建议确认）', status: targetScore ? 'ready' : 'warning' }] : []),
+    ...(learningGoal ? [{ label: '学习目标', value: learningGoal, status: 'ready' }] : []),
     { label: '考试时间', value: examDate || '未填写（可继续）', status: examDate ? 'ready' : 'optional' },
     { label: '辅导场景', value: planningScenarioLabel || '未选择', status: planningScenarioLabel ? 'ready' : 'warning' },
     { label: '课程侧重点', value: planningFocusLabel || '未选择（可继续）', status: planningFocusLabel ? 'ready' : 'optional' },
     { label: '总课时', value: hasHours ? `${hours}h` : '未填写', status: hasHours ? 'ready' : 'warning' },
-    { label: '预计课次', value: hasLessonCount ? `${lessons} 节` : '未填写', status: hasLessonCount ? 'ready' : 'warning' },
+    ...(lessonCount == null ? [] : [{ label: '预计课次', value: hasLessonCount ? `${lessons} 节` : '未填写', status: hasLessonCount ? 'ready' : 'warning' }]),
     { label: '授课老师', value: teacherName || '当前登录老师', status: 'ready' },
     { label: '试听记录', value: `${Number(notesLength) || 0} 字`, status: Number(notesLength) >= 20 ? 'ready' : 'warning' },
   ];
@@ -45,7 +46,7 @@ function humanizeReportWarning(value) {
     .replace(/额外安排了 Unit：/g, '额外安排了课程单元：');
 }
 
-function buildReportQualityChecks({ subjectCode, report, targetScore, requestedTotalHours, layoutWarnings = [], qualityReview = {} }) {
+function buildReportQualityChecks({ subjectCode, report, targetScore, learningGoal, requestedTotalHours, layoutWarnings = [], qualityReview = {} }) {
   const lessons = report?.coursePlan?.stages?.flatMap((stage) => stage.lessons || []) || [];
   const plannedHours = lessons.reduce((total, lesson) => total + Number(lesson.duration || 0), 0);
   const requestedHours = Number(requestedTotalHours);
@@ -64,9 +65,9 @@ function buildReportQualityChecks({ subjectCode, report, targetScore, requestedT
       message: hoursMatch ? `规划合计 ${plannedHours}h，与老师填写一致` : `规划合计 ${plannedHours}h，老师填写 ${requestedHours}h`,
     },
     {
-      label: '目标成绩',
-      status: targetScore ? 'passed' : 'warning',
-      message: targetScore ? `${apSubject ? 'AP ' : ''}目标成绩为 ${targetScore}` : '尚未填写目标成绩，建议交付前确认',
+      label: learningGoal && !targetScore ? '学习目标' : '目标成绩',
+      status: targetScore || learningGoal ? 'passed' : 'warning',
+      message: targetScore ? `${apSubject ? 'AP ' : ''}目标成绩为 ${targetScore}` : learningGoal || '尚未填写目标成绩，建议交付前确认',
     },
     {
       label: '待确认话术',

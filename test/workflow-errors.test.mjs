@@ -1,3 +1,4 @@
+import { classifyModelFailure } from '../lib/reports/generation-failures.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getWorkflowError } from '../public/report/workflow-errors.js';
@@ -6,7 +7,7 @@ import { reportCreateSchema } from '../lib/reports/schema.ts';
 import { waitForImage } from '../public/report/export-utils.js';
 
 test('AI output failures prescribe retry rather than blaming correctly filled teacher notes', () => {
-  for (const code of ['STAGE_LESSON_COUNT_MISMATCH', 'OUTLINE_LESSON_COUNT_MISMATCH', 'SAT_MATH_HOURS_MISMATCH', 'EMPTY_MODEL_OUTPUT', 'INVALID_UNIT_CODE', 'REPORT_QUALITY_FAILED']) {
+  for (const code of ['PHASE_HOURS_MISMATCH', 'STAGE_LESSON_COUNT_MISMATCH', 'OUTLINE_LESSON_COUNT_MISMATCH', 'SAT_MATH_HOURS_MISMATCH', 'EMPTY_MODEL_OUTPUT', 'INVALID_UNIT_CODE', 'REPORT_QUALITY_FAILED']) {
     const result = getWorkflowError(new Error(code));
     assert.equal(result.category, 'model', code);
     assert.equal(result.actionId, 'generate', code);
@@ -62,7 +63,7 @@ test('failed saves tell teachers to preserve the existing report, not regenerate
 test('course plan save validation identifies the exact stage and lesson', () => {
   const result = getWorkflowError({ message: 'INVALID_REPORT_DATA', issues: [{ path: 'coursePlan.stages.1.lessons.3.duration' }] }, { operation: 'save' });
   assert.match(result.reason, /第 2 阶段第 4 课/);
-  assert.match(result.action, /0.5、1、1.5 或 2/);
+  assert.match(result.action, /0.5 小时为单位/);
   assert.equal(result.actionId, 'edit-plan');
 });
 
@@ -116,4 +117,28 @@ test('export waits for successfully loaded images but rejects broken and stalled
   eventual.naturalWidth = 100;
   eventual.dispatchEvent(new Event('load'));
   await pending;
+});
+
+test('model issues identify the affected stage without revealing raw data or blaming teacher input', () => {
+  const error = getWorkflowError({message:'MODEL_FIELDS_INVALID', issues:[{path:'stages.2.assessment.objective',code:'invalid_type'}]});
+  assert.match(error.reason,/第 3 阶段的学习目标/);
+  assert.equal(error.actionId,'generate');
+  assert.doesNotMatch(error.reason,/assessment|objective/);
+});
+
+test('provider failures stay distinct from expired teacher sessions', () => {
+  for (const [status, code] of [[401,'AI_SERVICE_NOT_CONFIGURED'],[429,'AI_RATE_LIMITED'],[502,'AI_GATEWAY_ERROR'],[504,'MODEL_TIMEOUT']]) {
+    const failure = classifyModelFailure({status});
+    assert.equal(failure.code,code);
+    assert.notEqual(getWorkflowError(failure).actionId,'login');
+  }
+  assert.equal(classifyModelFailure({name:'APIConnectionError'}).code,'MODEL_CONNECTION_FAILED');
+});
+
+test('recovery actions stay within feedback, upload and history workflows', () => {
+  assert.match(getWorkflowError({status:413,message:'INVALID_RESPONSE'},{operation:'upload'}).action,/工作表/);
+  assert.match(getWorkflowError(new Error('MODEL_TIMEOUT'),{operation:'upload'}).action,/重新解析/);
+  assert.match(getWorkflowError(new Error('MODEL_TRUNCATED'),{operation:'feedback'}).action,/手动填写/);
+  assert.match(getWorkflowError({status:504,message:'INVALID_RESPONSE'},{operation:'history'}).reason,/未能及时响应/);
+  assert.equal(getWorkflowError(new Error('MODEL_TRUNCATED')).actionId,'generate');
 });

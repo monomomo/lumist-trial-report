@@ -33,7 +33,7 @@ test('changing only feedback or the student display name preserves the plan', ()
 test('every meaningful planning constraint invalidates preservation', () => {
   for (const [field, value] of Object.entries({
     source: 'upload', subjectCode: 'ap_calculus_bc', currentScore: '4', targetScore: '4',
-    examDate: '2028年5月', totalHours: 12, lessonCount: 6, planningScenario: 'intensive',
+    examDate: '2028年5月', totalHours: 12, planningScenario: 'intensive',
     planningFocusAreas: [], includeExamTraining: true,
   })) {
     assert.equal(getGenerationAction(input, { ...input, [field]: value }), 'new-plan', field);

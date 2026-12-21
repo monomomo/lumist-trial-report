@@ -14,9 +14,12 @@ test('report app declares current report state before initialization', async () 
 test('group feedback review is the recommended classroom record entry', async () => {
   const source = await readFile(new URL('../public/report/paper-workspace.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /家长版试听结论（选填）/);
-  assert.match(source, /推荐：从两份群反馈自动整理课堂记录/);
+  assert.match(source, /从群反馈整理课堂记录/);
+  const form = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
+  assert.match(form, /任选一份或两份，合计至少 20 字/);
+  assert.match(source, /查看或修改原始群反馈/);
   assert.match(source, /feedbackImport\.open = true/);
-  assert.ok(source.indexOf('sourceNotes.before(conclusion, feedbackImport)') < source.indexOf('sourceNotes.after'));
+  assert.match(source, /sourceNotes\.before\(conclusion, feedbackImport, feedbackReview\.querySelector\('#feedback-review-status'\)\)/);
 });
 
 test('stage shortcuts stay inside the course plan editor', async () => {
@@ -44,9 +47,9 @@ test('course plan pagination reserves print safety space', async () => {
   assert.match(source, /REPORT_PAGE_HEIGHT_MM = 296/);
   assert.match(source, /PLAN_PAGE_VERTICAL_PADDING = 84/);
   assert.match(source, /PLAN_PAGE_SAFETY_MARGIN = 32/);
-  assert.match(source, /getBody\(page\)\.scrollHeight > PLAN_PAGE_AVAILABLE_HEIGHT/);
+  assert.match(source, /scrollHeight > PLAN_PAGE_AVAILABLE_HEIGHT/);
   assert.equal(source.includes('page.clientHeight'), false);
-  assert.match(source, /makeDetailPage\(true\)/);
+  assert.match(source, /page = makePage\(\)/);
   assert.match(styles, /\.plan-measurement-host \.plan-page-body \{ overflow:hidden; \}/);
   assert.equal(styles.includes('.plan-measurement-host .plan-page-body { height:100%'), false);
   assert.match(styles, /contain:layout paint; break-inside:avoid-page;/);
@@ -54,14 +57,17 @@ test('course plan pagination reserves print safety space', async () => {
   assert.match(styles, /\.report-page \{ width:min\(100%,210mm\); aspect-ratio:210 \/ 296;/);
 });
 
-test('course plan report labels sequence numbers as lesson occurrences instead of teaching hours', async () => {
-  const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
-  assert.match(appSource, /本页第 \$\{range\(start, end\)\} 课/);
-  assert.match(appSource, /第 \$\{number\(lessonNumber\)\} 课/);
-  assert.doesNotMatch(appSource, /<th>课时<\/th><th>时长<\/th>/);
+test('parent course plan renders stage hours and optional assessment, not lessons', async () => {
+  const source = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
+  const renderer = source.slice(source.indexOf('function renderCoursePlan('), source.indexOf('function renderCoursePlan(') + 6100);
+  assert.match(renderer, /compact-plan-stage/);
+  assert.match(renderer, /calculateTotalHours/);
+  assert.match(renderer, /阶段测/);
+  assert.match(renderer, /includesMock && !mock/);
+  assert.doesNotMatch(renderer, /plan-lesson-row/);
 });
 
-test('summary page compacts and splits by measured A4 content height', async () => {
+test('summary page fits three sections on one measured A4 page', async () => {
   const source = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   const styles = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
   const html = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
@@ -71,9 +77,10 @@ test('summary page compacts and splits by measured A4 content height', async () 
   assert.match(source, /function layoutSummaryPages\(\)/);
   assert.match(source, /summary-page-compact/);
   assert.match(source, /summary-page-condensed/);
-  assert.match(source, /summary-continuation-page/);
+  assert.doesNotMatch(source, /summary-continuation-page/);
+  assert.equal(html.match(/class="trial-row"/g).length, 3);
   assert.match(source, /scrollHeight <= PLAN_PAGE_AVAILABLE_HEIGHT/);
-  assert.match(source, /2 \+ summaryPageCount \+ overviewPages\.length/);
+  assert.match(source, /pageNumber\(item\.dataset\.contentsPage\)/);
   assert.match(styles, /\.summary-measurement-host/);
 });
 
@@ -103,78 +110,24 @@ test('student trial summary can be edited and persisted with the report', async 
   assert.match(styles, /#edit-summary \{ display:none !important; \}/);
 });
 
-test('image-based report cover does not keep the legacy decorative ring', async () => {
-  const styles = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
-  assert.match(styles, /\.cover-page::after \{ display:none; \}/);
-  assert.equal(styles.includes('border:80px solid rgba(255,215,46,.85)'), false);
-});
-
 test('report headers keep one size and page position across content density modes', async () => {
   const styles = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
   assert.match(styles, /\.report-brand-header \{[^}]*width:285px;[^}]*height:69px;[^}]*margin:0 0 18px;/);
   assert.match(styles, /\.summary-page \{ padding:42px 53px 38px; \}/);
-  assert.match(styles, /\.teacher-page \{[^}]*padding:42px 53px 38px;/);
   assert.match(styles, /\.reference-plan-page \{ padding:42px 53px 38px;/);
   assert.equal(styles.includes('report-brand-header { width:250px'), false);
   assert.equal(styles.includes('report-brand-header { width:225px'), false);
 });
 
-test('high-score case page switches between SAT and AP full-page materials', async () => {
-  const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
-  const htmlSource = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
-  const styles = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
-  assert.match(htmlSource, /id="report-high-score-image"/);
-  assert.match(htmlSource, /lumist-sat-high-score-cases\.jpg/);
-  assert.match(appSource, /lumist-\$\{track\}-high-score-cases\.jpg/);
-  assert.match(appSource, /路觅 2026 \$\{trackLabel\} 学员高分案例/);
-  assert.match(styles, /\.sat-results-page \{ padding:0 !important;/);
-  assert.match(styles, /\.sat-results-page > img \{[^}]*width:100%;[^}]*height:100%;[^}]*object-fit:cover;/);
-});
-
-test('AP slogan stays off the closing page', async () => {
-  const styles = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
-  assert.match(styles, /\.report-document\.ap-report \.closing-page::before \{ display:none; \}/);
-});
-
-test('AP subject results use the high-resolution optimized asset', async () => {
+test('the compact PDF places services before achievements without a teacher page', async () => {
   const html = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
-  assert.match(html, /assets\/lumist-ap-subject-results\.jpg/);
-  assert.doesNotMatch(html, /assets\/lumist-ap-subject-results\.png/);
-});
-
-test('course introduction appears after company introduction as a full-page material', async () => {
-  const htmlSource = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
-  const styles = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
-  const coursePageIndex = htmlSource.indexOf('course-introduction-page');
-  const companyPageIndex = htmlSource.indexOf('company-page data-impact-page');
-  assert.notEqual(coursePageIndex, -1);
-  assert.notEqual(companyPageIndex, -1);
-  assert.ok(companyPageIndex < coursePageIndex);
-  assert.match(htmlSource, /lumist-course-introduction\.jpg/);
-  assert.match(styles, /\.course-introduction-page \{ padding:0 !important;/);
-  assert.match(styles, /\.course-introduction-page > img \{[^}]*width:100%;[^}]*height:100%;[^}]*object-fit:cover;/);
-});
-
-test('company introduction uses an optimized image with a JPEG fallback', async () => {
-  const htmlSource = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
-  assert.match(htmlSource, /lumist-company-introduction\.webp/);
-  assert.match(htmlSource, /lumist-company-introduction\.jpeg/);
-  assert.match(htmlSource, /width="2380"[\s\S]*height="3368"/);
-});
-
-test('teacher workspace hides delivery packaging until preview or print', async () => {
-  const htmlSource = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
-  const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
-  const stylesSource = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
-  assert.match(htmlSource, /id="preview-report">预览家长版/);
-  assert.match(htmlSource, /id="parent-report" class="report-document teacher-workspace-mode"/);
-  assert.match(htmlSource, /cover-page delivery-only/);
-  assert.match(htmlSource, /company-page data-impact-page delivery-only/);
-  assert.match(appSource, /function setReportDisplayMode\(mode\b/);
-  assert.match(appSource, /setReportDisplayMode\('preview'\)/);
-  assert.match(appSource, /setReportDisplayMode\(previousMode\b/);
-  assert.match(stylesSource, /\.report-document\.teacher-workspace-mode \.delivery-only \{ display:none; \}/);
-  assert.match(stylesSource, /\.report-page\.delivery-only \{ display:block !important; \}/);
+  for (const id of ['report-trial-summary', 'report-plan-overview', 'report-services', 'report-promotion']) {
+    assert.ok(html.includes('data-contents-page="' + id + '"'));
+  }
+  assert.match(html, /service-page ap-only[^]*lumist-ap-mock-print[^]*service-page report-promotion-page[^]*lumist-supervision-print/);
+  assert.doesNotMatch(html, /teacher-page/);
+  const appendices = ['service-page', 'service-page', 'sat-results-page', 'ap-subject-results-page', 'company-page', 'course-introduction-page', 'closing-page'];
+  assert.deepEqual([...html.matchAll(/<article class="report-page (\S+)[^"]*report-promotion-page/g)].map(match => match[1]), appendices);
 });
 
 test('new report form starts with empty teacher inputs', async () => {
@@ -185,8 +138,8 @@ test('new report form starts with empty teacher inputs', async () => {
   }
   assert.match(source, /<textarea id="teacher-notes"[^>]*><\/textarea>/);
   assert.match(source, /id="planning-scenario"/);
-  assert.match(source, /id="lesson-count"/);
-  assert.match(source, /请根据实际授课安排独立填写/);
+  assert.doesNotMatch(source, /id="lesson-count"/);
+  assert.doesNotMatch(source, /请根据实际授课安排独立填写/);
   assert.match(source, /id="planning-focus-options"/);
   assert.match(source, /课程规划侧重点（选填，最多 3 项）/);
   assert.equal(source.match(/data-scenario-sample=/g)?.length, 3);
@@ -200,25 +153,26 @@ test('scenario samples follow the selected SAT or AP subject', async () => {
   assert.match(htmlSource, /id="scenario-sample-hint"/);
 });
 
-test('total hours and lesson count are entered independently', async () => {
+test('phase planning only asks for hours', async () => {
   const source = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /function suggestLessonCount/);
   assert.doesNotMatch(source, /\$\('#lesson-count'\)\.value = String\(range\.minimum\)/);
   assert.match(source, /element\.dataset\.workflowFocus = message\.focus \|\| ''/);
-  assert.match(source, /function clearResolvedLessonCountError\(\)[\s\S]*?notice\.dataset\.workflowFocus !== '#lesson-count'[\s\S]*?课时与课次已确认/);
-  assert.match(source, /\$\('#total-hours'\)\.addEventListener\('input', clearResolvedLessonCountError\)/);
-  assert.match(source, /\$\('#lesson-count'\)\.addEventListener\('input', clearResolvedLessonCountError\)/);
 });
 
-test('switching between SAT and AP clears every teacher-entered field', async () => {
+test('switching between SAT and AP preserves the student name and resets track-specific fields', async () => {
   const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   assert.match(appSource, /getSubjectTrack\(currentSubjectCode\) !== getSubjectTrack\(code\)/);
   assert.match(appSource, /if \(trackChanged\) resetFormForTrackChange\(options\)/);
-  assert.match(appSource, /function resetFormForTrackChange\(\{ clearRecovery = true \} = \{\}\)[\s\S]*?currentReportId = null[\s\S]*?#student-name[\s\S]*?#current-score[\s\S]*?#target-score[\s\S]*?#total-hours[\s\S]*?#lesson-count[\s\S]*?#teacher-notes/);
-  assert.match(appSource, /#planning-scenario'\)\.value = ''/);
-  assert.match(appSource, /renderPlanningFocusOptions\(\[\]\)[\s\S]*?renderSatMathHoursInputs\(\)/);
-  assert.match(appSource, /#language-test-type[\s\S]*?#language-overall-score[\s\S]*?#language-reading-score[\s\S]*?#language-test-date/);
-  assert.match(appSource, /uploadedCoursePlan = null[\s\S]*?selectedCoursePlanFile = null[\s\S]*?setPlanningSource\('ai'\)[\s\S]*?if \(clearRecovery\) clearGenerationRecovery\(\)/);
+  const reset = appSource.match(/function resetFormForTrackChange\(\{ clearRecovery = true \} = \{\}\) \{[\s\S]*?\n\}/)?.[0] || '';
+  assert.match(reset, /currentReportId = null/);
+  assert.doesNotMatch(reset, /#student-name/);
+  for (const id of ['current-score', 'target-score', 'exam-date', 'total-hours', 'planning-scenario', 'teacher-notes', 'feedback-internal', 'feedback-family']) {
+    assert.ok(reset.includes(`$('#${id}').value = ''`), `${id} should be reset when changing tracks`);
+  }
+  assert.match(reset, /renderPlanningFocusOptions\(\[\]\)[\s\S]*?renderSatMathHoursInputs\(\)/);
+  assert.match(reset, /#language-test-type[\s\S]*?#language-overall-score[\s\S]*?#language-reading-score[\s\S]*?#language-test-date/);
+  assert.match(reset, /uploadedCoursePlan = null[\s\S]*?selectedCoursePlanFile = null[\s\S]*?setPlanningSource\('ai'\)[\s\S]*?if \(clearRecovery\) clearGenerationRecovery\(\)/);
 });
 
 test('AP subjects use upcoming May exam options', async () => {
@@ -226,19 +180,19 @@ test('AP subjects use upcoming May exam options', async () => {
   const htmlSource = await readFile(new URL('../public/report/index.html', import.meta.url), 'utf8');
   assert.match(htmlSource, /id="ap-exam-date"/);
   assert.match(appSource, /subjectCode\.startsWith\('ap_'\)/);
-  assert.match(appSource, /new Date\(\)\.getFullYear\(\) \+ 1/);
+  assert.match(appSource, /const firstExamYear = firstApYear/);
   assert.match(appSource, /Array\.from\(\{ length: 5 \}/);
   assert.match(appSource, /`\$\{year\}年5月`/);
 });
 
-test('AP subjects use 5 as the default target score', async () => {
+test('AP scores remain optional', async () => {
   const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   const routeSource = await readFile(new URL('../app/api/generate-report/route.ts', import.meta.url), 'utf8');
 
-  assert.match(appSource, /目标 AP 成绩（默认 5）/);
+  assert.match(appSource, /目标 AP 成绩（可选）/);
   assert.match(appSource, /resolveTargetScore\(currentSubjectCode, \$\('#target-score'\)\.value\)/);
-  assert.match(routeSource, /const targetScore = parsed\.data\.targetScore \|\| \(subject\.code\.startsWith\('ap_'\) \? '5' : ''\)/);
-  assert.match(routeSource, /promptData = \{[\s\S]*?targetScore,/);
+  assert.match(routeSource, /const targetScore = parsed.data.targetScore;/);
+  assert.match(routeSource, /buildLockedReportInput\(\{/);
 });
 
 test('generation requires a confirmed subject and valid subject scores', async () => {
@@ -285,7 +239,7 @@ test('generation waits for checklist confirmation and renders a non-blocking qua
   assert.match(appSource, /buildGenerationChecklist\(/);
   assert.match(appSource, /buildReportQualityChecks\(/);
   assert.match(routeSource, /qualityReview: \{/);
-  assert.match(routeSource, /subjectScopePassed: !hasSubjectScopeViolation/);
+  assert.match(routeSource, /subjectScopePassed:/);
 });
 
 test('generation failures expose a safe reference id and unexpected language becomes a report warning', async () => {
@@ -295,9 +249,9 @@ test('generation failures expose a safe reference id and unexpected language bec
   const guideSource = await readFile(new URL('../docs/老师使用指南.md', import.meta.url), 'utf8');
 
   assert.match(routeSource, /createGenerationDiagnostics\(\)/);
-  assert.match(routeSource, /getUnexpectedLanguageIssues\(report\)/);
-  assert.match(routeSource, /\.\.\.finalLanguageIssues/);
-  assert.match(routeSource, /criticalWarnings,/);
+  assert.match(routeSource, /getUnexpectedLanguageIssues\(finalReport\)/);
+  assert.match(routeSource, /modelWarnings: reviewIssues/);
+  assert.match(routeSource, /criticalWarnings:/);
   assert.doesNotMatch(routeSource, /failureResponse\('UNEXPECTED_LANGUAGE'/);
   assert.match(routeSource, /'x-request-id': diagnostics\.requestId/);
   const requestSource = await readFile(new URL('../public/report/request-utils.js', import.meta.url), 'utf8');
@@ -313,8 +267,8 @@ test('generation failures expose a safe reference id and unexpected language bec
 test('generation repairs repeated course wording and preserves remaining issues as warnings', async () => {
   const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   const routeSource = await readFile(new URL('../app/api/generate-report/route.ts', import.meta.url), 'utf8');
-  assert.match(routeSource, /getCoursePlanWordingIssues\(modelReport\)/);
-  assert.match(routeSource, /\.\.\.finalWordingIssues/);
+  assert.match(routeSource, /getParentVoiceIssues\(finalReport\)/);
+  assert.match(routeSource, /limitQualityWarnings/);
   assert.doesNotMatch(routeSource, /failureResponse\('COURSE_PLAN_STYLE_REPETITION'/);
   assert.match(routeSource, /reason: details\.reason/);
   assert.match(routeSource, /suggestion: details\.suggestion/);
@@ -328,33 +282,31 @@ test('generation handles non-JSON platform timeout pages without exposing parser
   assert.match(requestSource, /生成请求等待超时/);
 });
 
-test('AI-led reports generate an exact course plan in validated stage batches', async () => {
+test('AI-led reports request a phase plan without generating detailed lessons', async () => {
   const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
   const generationSource = await readFile(new URL('../lib/reports/batch-generation.ts', import.meta.url), 'utf8');
-  assert.match(appSource, /operation: 'outline'/);
-  assert.match(appSource, /operation: 'stage'/);
-  assert.match(appSource, /Math\.min\(2, pendingStageIndexes\.length\)/);
-  assert.match(appSource, /retryGenerationStep[\s\S]*STAGE_LESSON_COUNT_MISMATCH/);
-  assert.match(generationSource, /plannedCount !== context\.lessonDurations\.length/);
-  assert.match(generationSource, /stageResult\.lessons\.length !== input\.stage\.lessonCount/);
-  assert.match(generationSource, /当前阶段包含无效或缺失的 AP Unit 编码/);
+  assert.match(appSource, /operation: 'plan'/);
+  assert.doesNotMatch(appSource, /operation: 'outline'|operation: 'stage'/);
+  assert.match(generationSource, /只写阶段，不返回 lessons/);
+  assert.match(generationSource, /allocatePhaseHours\(stages\.map/);
+  assert.match(generationSource, /AI 没有为课程阶段关联正确的 AP 考纲部分/);
   assert.doesNotMatch(appSource, /generateAiReport[\s\S]*reconcileCoursePlanLessonCount/);
 });
 
 test('batched generation forbids invented classroom evidence', async () => {
   const routeSource = await readFile(new URL('../lib/reports/batch-generation.ts', import.meta.url), 'utf8');
   const guardSource = await readFile(new URL('../lib/reports/classroom-fact-guard.ts', import.meta.url), 'utf8');
-  assert.match(routeSource, /都必须能在 teacherNotes 中找到直接依据/);
-  assert.match(routeSource, /不得把未来课程计划改写成已经发生的课堂事实/);
-  assert.match(routeSource, /不得新增或推断学生已经出现过的具体错误、课堂动作、正确率或提示后表现/);
+  assert.match(routeSource, /试听总结只写 teacherNotes/);
+  assert.match(routeSource, /不编造弱点/);
+  assert.match(routeSource, /尚未验证的判断/);
   assert.match(routeSource, /applyClassroomFactGuard/);
-  assert.match(routeSource, /applyClassroomFactGuard\(outline/);
+  assert.match(routeSource, /applyClassroomFactGuard\(raw/);
   assert.match(guardSource, /具体作答过程将在后续练习中继续观察/);
 });
 
-test('Vercel generation saves completed stages without requiring a Netlify worker', async () => {
+test('Vercel generation saves the finished phase plan without requiring a Netlify worker', async () => {
   const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
-  assert.match(appSource, /saveGenerationCheckpoint\(commonPayload, outlineResult, generatedStages\)/);
+  assert.match(appSource, /saveGenerationCheckpoint\(commonPayload, result\)/);
   assert.match(appSource, /loadGenerationCheckpoint\(commonPayload\)/);
   assert.doesNotMatch(appSource, /report-generation-jobs|pollGenerationJob|\.netlify\/functions/);
 });
@@ -368,7 +320,7 @@ test('displayable content risks do not block generation and render a prominent t
   assert.match(htmlSource, /id="report-critical-warning"/);
   assert.match(appSource, /renderReportCriticalWarning\(data\)/);
   assert.match(appSource, /报告存在需要老师重点核对的内容/);
-  assert.match(routeSource, /\.\.\.finalSyllabusReview\.hardIssues/);
+  assert.match(routeSource, /assessmentFallbackIndexes/);
   assert.doesNotMatch(routeSource, /failureResponse\('SYLLABUS_COVERAGE_VIOLATION'/);
   assert.doesNotMatch(routeSource, /failureResponse\('SUBJECT_SCOPE_VIOLATION'/);
   assert.match(stylesSource, /\.report-critical-warning/);
@@ -388,14 +340,9 @@ test('planning focus is collected, persisted and restored through planning conte
 test('parent copy protection applies teacher voice rules to every subject', async () => {
   const source = await readFile(new URL('../app/api/generate-report/route.ts', import.meta.url), 'utf8');
   assert.equal(source.includes("if (subjectCode !== 'sat_math') return report;"), false);
-  assert.match(source, /sanitizeParentReport\(modelReport, subject\.code\)/);
-  assert.match(source, /getParentVoiceIssues\(report\)/);
-  assert.match(source, /上一版报告未通过校验/);
-  assert.match(source, /上一版报告：/);
-  assert.match(source, /reviewIssues = reviewReport\(modelReport\)/);
-  assert.match(source, /reconcileCoursePlanLessonCount/);
-  assert.doesNotMatch(source, /generatedLessonCount !== lessonDurations\.length/);
-  assert.match(source, /diagnostics\.record\('accepted_with_warnings'/);
+  assert.match(source, /sanitizeParentReport\(\{ ...summaryFields/);
+  assert.match(source, /getParentVoiceIssues\(finalReport\)/);
+  assert.match(source, /if \(!summaryFields\)/);
   assert.match(source, /原始课堂记录/);
   assert.match(source, /已知事实/);
   assert.match(source, /无可用/);
@@ -404,17 +351,10 @@ test('parent copy protection applies teacher voice rules to every subject', asyn
   assert.match(source, /接下来我会通过具体任务继续观察/);
 });
 
-test('lesson durations are computed before generation and attached after validation', async () => {
+test('locked reports never regenerate or redistribute lessons', async () => {
   const source = await readFile(new URL('../app/api/generate-report/route.ts', import.meta.url), 'utf8');
-  assert.match(source, /buildLessonDurationSlots\(parsed\.data\.totalHours, parsed\.data\.lessonCount\)/);
-  assert.match(source, /buildUserInput\(subject, promptData\)/);
-  assert.match(source, /getCoursePlanQualityIssues\(report, subject\.code, lessonDurations\.length\)/);
-  assert.match(source, /applyLessonDurationSlots\(normalizedStages, lessonDurations\)/);
-  assert.match(source, /lessonCountAdjustment\.warning/);
-  assert.equal(source.includes('distributeLessonDurations'), false);
-  assert.equal(source.includes('duration: z.number()'), false);
-  assert.match(source, /content: z\.string\(\)\.min\(8\)\.max\(105\)/);
-  assert.match(source, /goal: z\.string\(\)\.min\(8\)\.max\(80\)/);
+  assert.match(source, /lockedCoursePlan: lockedCoursePlanSchema,/);
+  assert.doesNotMatch(source, /buildLessonDurationSlots|generateModelReport|reconcileCoursePlanLessonCount/);
 });
 
 test('teacher-uploaded course plans are locked before feedback and unified report generation', async () => {
@@ -491,7 +431,7 @@ test('priority areas preserve complete bilingual subject terms', async () => {
   const routeSource = await readFile(new URL('../app/api/generate-report/route.ts', import.meta.url), 'utf8');
   const styles = await readFile(new URL('../public/report/styles.css', import.meta.url), 'utf8');
   assert.match(routeSource, /priorityAreas: z\.array\(z\.string\(\)\.min\(2\)\.max\(80\)\)/);
-  assert.match(routeSource, /parentReport\.priorityAreas\.map\(normalizePlanTitle\)/);
+  assert.match(routeSource, /priorityAreas: \[...new Set\(priorityAreas\)/);
   assert.match(styles, /\.needs-list span \{ max-width:100%; line-height:1\.45; overflow-wrap:anywhere; white-space:normal; \}/);
 });
 
@@ -523,9 +463,9 @@ test('DeepSeek generation disables thinking and handles non-JSON gateway errors'
   const appSource = await readFile(new URL('../public/report/app.js', import.meta.url), 'utf8');
 
   assert.match(routeSource, /isDeepSeek \? 'none'/);
-  assert.match(routeSource, /isDeepSeek \? client\.responses\.create\(payload\) : client\.responses\.parse\(payload\)/);
-  assert.match(routeSource, /safeParse\(normalizeGeneratedReportCandidate\(value\)\)/);
-  assert.match(routeSource, /reviewIssues\.length > 0 && lessonDurations\.length < 20/);
+  assert.match(routeSource, /client\.responses\.create\(payload/);
+  assert.match(routeSource, /safeParse\(normalizeUploadedSummaryCandidate\(value\)\)/);
+  assert.match(routeSource, /repairAttempted = true/);
   const requestSource = await readFile(new URL('../public/report/request-utils.js', import.meta.url), 'utf8');
   assert.match(requestSource, /new Error\('INVALID_RESPONSE'\)/);
   assert.match(requestSource, /await response\.text\(\)/);
