@@ -166,8 +166,20 @@ try {
   console.log('PASS: AI endpoint uses a single phase response and rejects wrong hours, wrong syllabus and insufficient exam training');
 
   let lockedCoursePlan = buildLockedPlan(extraction);
+  for (const teacherNotes of ['', '仅有考试安排', '【校内考试】{"name":"期末考试","scope":"函数与导数"}']) {
+    const form = new FormData();
+    form.append('file', new File(['sample'], 'test.xlsx'));
+    form.append('subjectCode', common.subjectCode);
+    if (teacherNotes) form.append('teacherNotes', teacherNotes);
+    const blocked = await parse.POST(new Request('http://localhost/test', {method:'POST',body:form}));
+    assert.equal(blocked.status, 400);
+    assert.equal((await blocked.json()).error, 'UPLOAD_FEEDBACK_REQUIRED');
+    const generated = await generate.POST(post({...common,teacherNotes,planningSource:'upload',lockedCoursePlan}));
+    assert.equal(generated.status,400);
+  }
   if (process.env.REPORT_TEST_XLSX) {
     const form = new FormData();
+    form.append('teacherNotes', common.teacherNotes);
     form.append('file', new File([await readFile(process.env.REPORT_TEST_XLSX)], 'test.xlsx'));
     form.append('subjectCode', common.subjectCode);
     result = await parse.POST(new Request('http://localhost/test', {method:'POST',body:form}));

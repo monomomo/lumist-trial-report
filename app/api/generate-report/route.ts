@@ -1,3 +1,4 @@
+import { hasClassroomFeedback } from '@/public/report/classroom-feedback.js';
 import OpenAI from 'openai';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { NextResponse } from 'next/server';
@@ -57,7 +58,7 @@ const requestSchema = z.object({
   planningScenario: z.enum(PLANNING_SCENARIO_CODES as [string, ...string[]]),
   planningFocusAreas: z.array(z.enum(PLANNING_FOCUS_AREA_CODES as [string, ...string[]])).max(3).optional().default([]),
   includeExamTraining: z.boolean().optional().default(false),
-  teacherNotes: z.string().trim().min(20).max(8000),
+  teacherNotes: z.string().trim().min(20).max(8000).refine(hasClassroomFeedback),
   subjectCode: z.enum(SUBJECT_CODES as [string, ...string[]]).optional().default('sat_math'),
   lockedCoursePlan: lockedCoursePlanSchema,
   planningSource: z.enum(['ai', 'upload']).optional(),

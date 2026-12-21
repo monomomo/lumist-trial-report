@@ -1,3 +1,4 @@
+import { hasClassroomFeedback, LEGACY_UPLOAD_REPORT_NOTE } from './classroom-feedback.js';
 import { trialSummary } from './trial-summary.js';
 import { firstApYear, profileGoal } from './profile-goal.js';
 import { mountPaperWorkspace } from './paper-workspace.js?v=service-pages-1';
@@ -14,7 +15,7 @@ import { FORM_DRAFT_TTL_MS, GENERATION_CHECKPOINT_TTL_MS, createExpiringRecord, 
 import { SAT_MATH_AREA_CONFIG, createEmptySatMathHours, sumSatMathHours, validateSatEnglishAssessment, validateSatMathHours } from './sat-context.js';
 import { normalizeGenerationInput, getGenerationAction, sameCoursePlan } from './generation-policy.js?v=profile-heading-1';
 import { requestReportJson, requestFailureMetadata } from './request-utils.js';
-import { getWorkflowError } from './workflow-errors.js';
+import { getWorkflowError } from './workflow-errors.js?v=feedback-required';
 import { waitForPrintImage } from './export-utils.js';
 
 if (window.parent !== window) {
@@ -118,7 +119,6 @@ let activeGenerationSource = null;
 let pendingRegenerationReportId = null;
 let reportGenerationBaseline = null;
 let pendingReportSaveToken = null;
-const LEGACY_UPLOAD_REPORT_NOTE = '老师已上传并确认完整课程规划，本报告仅对老师提供的原规划进行结构化整理与排版。';
 const FORM_DRAFT_STORAGE_KEY = 'lumist-report-form-draft-v1';
 const GENERATION_CHECKPOINT_STORAGE_KEY = 'lumist-report-generation-checkpoint-v1';
 
@@ -1635,7 +1635,20 @@ function collectUploadedCoursePlan() {
   return { totalHours, rationale: '', stages };
 }
 
+function validateUploadFeedback() {
+  const pending = needsFeedbackReview(feedbackInputs());
+  const notes = $('#teacher-notes');
+  if (!pending && hasClassroomFeedback(notes.value)) return true;
+  const code = pending ? 'UPLOAD_FEEDBACK_PENDING' : 'UPLOAD_FEEDBACK_REQUIRED';
+  showWorkflowError($('#generation-notice'), new Error(code), 'upload');
+  const field = pending ? $('#review-feedback') : notes;
+  revealFormField(field);
+  field.focus();
+  return false;
+}
+
 async function parseUploadedCoursePlan() {
+  if (!validateUploadFeedback()) return;
   const file = selectedCoursePlanFile || $('#course-plan-file').files[0];
   const parseVersion = coursePlanParseVersion;
   const status = $('#course-plan-upload-status');
@@ -1648,6 +1661,7 @@ async function parseUploadedCoursePlan() {
   status.textContent = '正在读取并整理课程规划，请稍候…';
   try {
     const form = new FormData();
+    form.append('teacherNotes', $('#teacher-notes').value.trim());
     form.append('file', file);
     form.append('subjectCode', currentSubjectCode);
     const result = await requestReportJson('/api/parse-course-plan', form, { timeoutMs: 245000 });
@@ -1668,6 +1682,10 @@ async function parseUploadedCoursePlan() {
 }
 
 function selectCoursePlanFile(file) {
+  if (!validateUploadFeedback()) {
+    $('#course-plan-file').value = '';
+    return;
+  }
   const status = $('#course-plan-upload-status');
   coursePlanParseVersion += 1;
   uploadedCoursePlan = null;
@@ -1888,7 +1906,7 @@ function validateGenerationInputs() {
   const notice = $('#generation-notice');
   for (const [selector, field, minimum, maximum] of [['#student-name', 'studentName', 1, 30], ['#teacher-notes', 'teacherNotes', $('#teacher-notes').minLength, 6000]]) {
     const value = $(selector).value.trim();
-    if (value.length < minimum || value.length > maximum) {
+    if (value.length < minimum || value.length > maximum || (field === 'teacherNotes' && !hasClassroomFeedback(value))) {
       const error = new Error('INVALID_INPUT');
       error.issues = [{ path: field }];
       showWorkflowError(notice, error, 'generate');
@@ -2650,6 +2668,9 @@ document.querySelectorAll('[name="planning-source"]').forEach((input) => input.a
 }));
 $('#report-form').addEventListener('input', scheduleFormDraftSave);
 $('#report-form').addEventListener('change', scheduleFormDraftSave);
+$('#course-plan-file').addEventListener('click', event => {
+  if (!validateUploadFeedback()) event.preventDefault();
+});
 $('#course-plan-file').addEventListener('change', (event) => selectCoursePlanFile(event.target.files[0]));
 ['dragenter', 'dragover'].forEach((eventName) => $('#course-plan-dropzone').addEventListener(eventName, (event) => {
   event.preventDefault();

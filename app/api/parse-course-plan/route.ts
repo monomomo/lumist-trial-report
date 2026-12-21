@@ -1,3 +1,4 @@
+import { hasClassroomFeedback } from '@/public/report/classroom-feedback.js';
 import { classifyModelFailure } from '@/lib/reports/generation-failures';
 import OpenAI from 'openai';
 import { randomUUID } from 'node:crypto';
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
     if (auth.user?.role === 'management') return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
     if (!process.env.OPENAI_API_KEY) return NextResponse.json({ error: 'AI_SERVICE_NOT_CONFIGURED' }, { status: 503 });
     const form = await request.formData();
+    if (!hasClassroomFeedback(form.get('teacherNotes'))) return uploadFailure('UPLOAD_FEEDBACK_REQUIRED', 400);
     const file = form.get('file');
     const subjectCode = String(form.get('subjectCode') ?? '');
     if (!SUBJECT_CODES.includes(subjectCode as never)) return uploadFailure('UPLOAD_SUBJECT_REQUIRED', 400);

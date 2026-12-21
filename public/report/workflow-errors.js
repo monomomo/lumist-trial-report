@@ -34,6 +34,8 @@ const ERRORS = {
   MODEL_CONNECTION_FAILED: ['系统未能连接到 AI 服务', '请等待 1 分钟后点击“继续生成”，无需改写课堂记录。', 'service'],
   MODEL_TRUNCATED: ['AI 返回的内容中途截断', '请点击“继续生成”，无需删减课堂记录。', 'model'],
   MODEL_FORMAT_INVALID: ['AI 返回的内容无法整理成报告', '请点击“继续生成”，无需改写课堂记录。', 'model'],
+  UPLOAD_FEEDBACK_REQUIRED: ['缺少有效的课堂反馈，文件未上传', '请先识别群反馈，或手动填写 20–6000 字课堂记录，再重新选择规划文件。校内考试安排不能代替反馈。', 'input', '#teacher-notes'],
+  UPLOAD_FEEDBACK_PENDING: ['群反馈尚未识别或已修改，文件未上传', '请先点击“AI 识别反馈”，或选择“手动填写”并核对课堂记录，再重新选择文件。', 'input', '#review-feedback'],
   UPLOAD_SUBJECT_REQUIRED: ['还未选择课程科目', '请先选好科目，再上传课程规划。', 'input', '#subject-search'],
   UPLOAD_EMPTY: ['未收到有效文件', '请检查文件是否为空，保存后重新上传。', 'input', '#course-plan-file'],
   UPLOAD_TOO_LARGE: ['文件超过 8 MB', '请压缩图片或只保留本次课程规划后重新上传。', 'input', '#course-plan-file'],

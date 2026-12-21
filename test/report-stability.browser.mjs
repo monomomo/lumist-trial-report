@@ -421,6 +421,15 @@ try {
   await page.getByRole('button', { name: '新建试听报告', exact: true }).click();
   await showFormModule('planning');
   await page.locator('label:has([name="planning-source"][value="upload"])').click();
+  await page.locator('#teacher-notes').fill('');
+  const uploadsBefore = requests.filter(item => item.path === '/api/parse-course-plan').length;
+  await page.locator('#course-plan-file').setInputFiles({name:'plan.xlsx', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer:Buffer.from('file')});
+  assert.match(await page.locator('#generation-notice').textContent(), /课堂反馈/);
+  assert.equal(requests.filter(item => item.path === '/api/parse-course-plan').length, uploadsBefore);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'teacher-notes');
+  await page.locator('#generation-notice [data-workflow-action="dismiss"]').click();
+  await page.locator('#teacher-notes').fill(input.teacherNotes);
+  console.log('PASS: an Excel file alone never starts an upload');
   await page.locator('#course-plan-file').setInputFiles({ name: 'scanned-plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('scanned PDF fixture') });
   await page.locator('#course-plan-upload-status.workflow-error').waitFor();
   assert.match(await page.locator('#course-plan-upload-status').textContent(), /扫描件或图片 PDF/);
